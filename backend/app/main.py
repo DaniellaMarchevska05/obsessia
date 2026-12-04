@@ -527,7 +527,23 @@ def create_app(database_url=None, catalog=None, discovery=None):
         a = await user(request, False)
         p = await profile(request, allow_unknown, allow_adult, inferred=True)
         feedback = await history_feedback(a.id) if a else {}
-        result = await app.state.catalog.search("", category, hidden_gems, 100)
+        # Mix a broad pool with up to two independently retrieved preference
+        # pools. Filtering by all liked genres at once would require their
+        # intersection and lose niche matches. Provider queues bound concurrency.
+        searches = [app.state.catalog.search("", category, hidden_gems, 50)]
+        if hasattr(app.state.catalog, "retrieve"):
+            for genre in list(dict.fromkeys(p.preferred_genres))[:2]:
+                searches.append(
+                    app.state.catalog.retrieve(
+                        "", category, hidden_gems, 25, filters={"genres": [genre]}
+                    )
+                )
+        pools = await asyncio.gather(*searches)
+        result = pools[0]
+        for pool in pools[1:]:
+            result.items.extend(pool.items)
+            result.warnings.extend(pool.warnings)
+        result.warnings = list(dict.fromkeys(result.warnings))
         suppression_warning(result, p)
         titles = [t for t in result.items if allowed(t, p, feedback)]
         return {

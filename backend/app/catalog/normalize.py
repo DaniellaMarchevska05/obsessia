@@ -52,7 +52,11 @@ def from_mu(record: dict) -> Title:
     tropes = names(record.get("categories"), "category")
     tags = {key(t) for t in genres + tropes}
     # MU has no authoritative safe rating. BL/Yaoi/Shounen Ai are not ratings.
-    content = "explicit" if "hentai" in tags else "erotica" if "smut" in tags else "unknown"
+    # An explicit upstream Adult tag must never be treated as merely unrated.
+    # The conservative restricted bucket does not infer a rating from BL or Ecchi.
+    content = (
+        "explicit" if tags & {"hentai", "adult"} else "erotica" if "smut" in tags else "unknown"
+    )
     image = record.get("image") or {}
     cover = image.get("url", {}) if isinstance(image, dict) else {}
     cover = cover.get("original") or cover.get("thumb") if isinstance(cover, dict) else cover

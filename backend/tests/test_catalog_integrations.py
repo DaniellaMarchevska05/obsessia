@@ -71,6 +71,20 @@ def test_mu_normalization_does_not_infer_safe_or_adult_from_bl():
     )
 
 
+@pytest.mark.parametrize("tag", ["Adult", "Hentai", "Smut", "Yaoi", "Shounen Ai", "Ecchi"])
+def test_unknown_opt_in_does_not_override_upstream_adult_tag(tag):
+    from app.ai.ranking import permitted
+    from app.domain import TasteProfile
+
+    title = from_mu({"series_id": 42, "title": "Fixture", "genres": [{"genre": tag}]})
+    adult_tag = tag in {"Adult", "Hentai", "Smut"}
+    assert permitted(title, TasteProfile(allow_unknown=True, allow_adult=False)) is not adult_tag
+    assert permitted(title, TasteProfile(allow_unknown=True, allow_adult=True))
+    if not adult_tag:
+        assert title.content_rating == "unknown"
+        assert not permitted(title, TasteProfile(allow_unknown=False, allow_adult=True))
+
+
 def test_conservative_alias_dedup_and_attribution():
     a = Title(
         id="mu:1",

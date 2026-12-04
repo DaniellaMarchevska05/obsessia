@@ -77,11 +77,14 @@ class CatalogService:
                     "categories": filters.get("categories", [])[:20],
                     "per_page": 25,
                     "page": page,
+                    # Empty relevance queries otherwise tie alphabetically. Recent
+                    # additions provide a bounded browse pool without vote bias.
+                    "order_by": "score" if query.strip() else "date_added",
                 }
                 if category in {"manga", "manhwa", "manhua"}:
                     request["publication_types"] = [category.capitalize()]
                 if hidden_gems:
-                    request.update(max_rating_votes=100, order_by="title")
+                    request.update(max_rating_votes=100)
                 result = structured(await self.mu.call("discover_series", {"request": request}))
                 if not isinstance(result.get("results"), list):
                     raise ProviderUnavailable("MangaUpdates returned an unsupported schema.")

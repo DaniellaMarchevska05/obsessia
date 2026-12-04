@@ -1,3 +1,4 @@
+import asyncio
 import math
 from types import SimpleNamespace
 
@@ -128,3 +129,40 @@ async def test_qdrant_error_and_cleanup_warnings_survive(
     )
     assert any("cleanup" in warning for warning in result.warnings) is fail_cleanup
     assert "PRIVATE" not in str(result.warnings)
+
+
+async def test_qdrant_cancellation_still_deletes_and_logs_cleanup_failure(
+    monkeypatch, caplog, candidates
+):
+    started = asyncio.Event()
+    actions = []
+
+    class Client:
+        async def create_collection(self, **kwargs):
+            pass
+
+        async def upsert(self, **kwargs):
+            pass
+
+        async def query_points(self, **kwargs):
+            started.set()
+            await asyncio.Event().wait()
+
+        async def delete_collection(self, **kwargs):
+            actions.append("delete")
+            raise RuntimeError("PRIVATE_DELETE_CANARY")
+
+        async def close(self):
+            actions.append("close")
+
+    monkeypatch.setattr(retrieval, "AsyncQdrantClient", lambda **kwargs: Client())
+    task = asyncio.create_task(
+        CandidateRetriever()._qdrant([1.0, 0.0], [[1.0, 0.0], [0.0, 1.0]], candidates)
+    )
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert actions == ["delete", "close"]
+    assert "cleanup could not be confirmed" in caplog.text
+    assert "PRIVATE_DELETE_CANARY" not in caplog.text

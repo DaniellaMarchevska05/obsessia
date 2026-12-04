@@ -382,3 +382,36 @@ def test_invalid_persistent_plan_is_ignored_defensively():
         [{"role": "discovery_state", "plan": {"category": "invalid", "allow_adult": True}}],
     )
     assert parsed.category == "all"
+
+
+async def test_semantic_signal_reranks_only_verified_eligible_titles(monkeypatch):
+    from app.ai.retrieval import RetrievalSignals
+
+    catalog = TestCatalog([title("mu:1", title="A Fixture"), title("mu:2", title="Z Fixture")])
+    engine = DiscoveryEngine(catalog)
+
+    async def score(query, candidates):
+        return RetrievalSignals({"mu:1": 0.0, "mu:2": 1.0}, "embedding_cosine_local")
+
+    monkeypatch.setattr(engine.retriever, "score", score)
+    result = await engine.run("Fixture", TasteProfile())
+    assert [r.title.id for r in result.items] == ["mu:2", "mu:1"]
+    assert result.items[0].signals["semantic_cosine"] == 2.0
+    assert result.items[0].score == pytest.approx(sum(result.items[0].signals.values()))
+    catalog.details["mu:2"] = title("mu:2", content_rating="explicit")
+    result = await engine.run("Fixture", TasteProfile())
+    assert [r.title.id for r in result.items] == ["mu:1"]
+    await engine.close()
+
+
+async def test_timeout_keeps_persistent_constraints(monkeypatch):
+    engine = DiscoveryEngine(TestCatalog())
+
+    async def timeout(*args, **kwargs):
+        raise TimeoutError
+
+    monkeypatch.setattr(engine.graph, "ainvoke", timeout)
+    result = await engine.run("BL without cheating", TasteProfile())
+    assert not result.items and result.memory["category"] == "bl"
+    assert "Cheating" in result.memory["excluded_tropes"]
+    await engine.close()

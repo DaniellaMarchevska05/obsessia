@@ -21,7 +21,7 @@ jobs:
           POSTGRES_DB: obsessia_test
         ports: ['5432:5432']
         options: >-
-          --health-cmd 'pg_isready -U obsessia -d obsessia_test'
+          --health-cmd "pg_isready -U obsessia -d obsessia_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       TEST_DATABASE_URL: postgresql+asyncpg://obsessia:ci-only-password@localhost:5432/obsessia_test
@@ -99,3 +99,36 @@ jobs:
           done
           docker logs obsessia-api
           exit 1
+      - name: Fetch independently maintained catalog provider
+        run: |
+          git clone https://github.com/DaniellaMarchevska05/mangaupdates-mcp.git ../mangaupdates-mcp
+          git -C ../mangaupdates-mcp checkout e22ce5853b1b2f34fceb8dc3db5368077c6d074a
+      - name: Verify Compose database, web proxy and actual MCP transport
+        run: |
+          cp .env.example .env
+          export POSTGRES_PASSWORD=ci-compose-only-password
+          docker compose up --build --wait --wait-timeout 180
+          curl --fail --retry 5 --retry-delay 2 http://localhost:3000/api/health
+          curl --fail http://localhost:3000/ | head -c 200
+          docker compose exec -T api /app/.venv/bin/python - <<'PY'
+          import asyncio
+          import httpx
+          from mcp import ClientSession
+          from mcp.client.streamable_http import streamable_http_client
+
+          async def check():
+              async with httpx.AsyncClient(headers={"Host": "localhost:8000"}) as client:
+                  async with streamable_http_client("http://mangaupdates:8000/mcp", http_client=client) as streams:
+                      async with ClientSession(streams[0], streams[1]) as session:
+                          await session.initialize()
+                          names = {tool.name for tool in (await session.list_tools()).tools}
+                          assert {"discover_series", "get_series"} <= names, names
+                          print("Real MangaUpdates MCP schema verified")
+          asyncio.run(check())
+          PY
+          curl --fail http://localhost:3000/api/auth/register \
+            -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' \
+            -d '{"email":"compose@example.test","password":"compose-only-test-password","display_name":"Compose check"}'
+      - name: Compose failure logs
+        if: failure()
+        run: POSTGRES_PASSWORD=ci-compose-only-password docker compose logs --tail 80

@@ -342,6 +342,7 @@ class DiscoveryEngine:
                     warnings=["The bounded provider request budget expired. Please try again."],
                     thread_id=thread_id,
                     route=mode,
+                    memory=parse_query(query, profile, mode, (history or [])[-20:]).model_dump(),
                 )
 
     @staticmethod

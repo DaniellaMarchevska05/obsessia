@@ -1,4 +1,56 @@
-# Independent API review
+# Independent API re-review — resolution and approval
+
+**Decision: approve the scoped API fixes under the documented single-worker, single-app-process topology. All five original findings are resolved in the reviewed implementation; no blocking issue remains in this re-review scope.** This approval does not cover multiple workers/replicas or the AI engine's semantic intent-merging implementation.
+
+Re-reviewed `backend/app/main.py`, `backend/app/storage.py`, `backend/app/security.py`, `backend/tests/test_api_security.py`, and `backend/tests/test_regressions.py`. Only this report was edited. Tests ran through in-process ASGI clients, temporary SQLite databases, and the explicitly authorized PostgreSQL test database at port 55432. No live HTTP service was contacted, stopped, or restarted. Source references below refer to the re-reviewed version; the original report is retained afterward as historical evidence.
+
+## Exact validation
+
+Command:
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 \
+TEST_DATABASE_URL=postgresql+asyncpg://obsessia@127.0.0.1:55432/obsessia \
+.venv/bin/python -m pytest \
+  backend/tests/test_api_security.py backend/tests/test_regressions.py \
+  -q -p no:cacheprovider
+```
+
+**Result: 14 passed in 1.26s; no skips.** This includes the PostgreSQL persistence/concurrent-collection test that was previously skipped. Additional independent probes below ran as inline Python, without changing production or test files. PostgreSQL probes registered a unique review account and queried only that owner's records.
+
+## Resolution evidence
+
+| Original finding | Implementation inspected | Independent resolution evidence |
+| --- | --- | --- |
+| P1: deadline allows late work and persistence | `security.py:43–74` now wraps the full ASGI application in `asyncio.timeout`; `main.py:634–636` installs it outside the request guards/body middleware. Default budget is 45 seconds; discovery/image budget is 190 seconds. | `test_deadline_cancels_engine_without_late_persistence` passed: shortened 50 ms budget cancels the 300 ms fixture, returns 504 within its 250 ms bound, and leaves no thread. Additional probe timed out a turn in an existing thread, then submitted another turn to that same thread: responses `504, 200`; persisted user queries were exactly `['start', 'next']`. The aborted turn did not persist and its lock was released. |
+| P1: saved snapshots bypass tightened content controls | `main.py:308–312` filters collection titles and recomputes IDs; `415–425` filters library reads; `459–465`, `477–507` filter collection read and mutation responses. DNA also applies permission filtering at `597–605`. | `test_saved_snapshots_obey_tightened_content_controls` passed for both adult and unknown records: library/collection reads and PATCH/DELETE responses hide them after opt-out; DNA count becomes zero; re-enabling permissions restores saved library entries. Source inspection confirms filtering does not erase stored snapshots and `title_ids` is derived from the filtered list. |
+| P2: concurrent thread turns lose history | `main.py:147–148` allocates 128 fixed lock stripes; `539–562` holds the owner/thread stripe across history read, engine work, and persistence. | SQLite regression passed with both turns persisted and the second engine invocation seeing the first. Independent PostgreSQL probe returned `[200, 200]`, saved `['start', 'turn A', 'turn B']`, observed peak engine concurrency **1**, and saw `['start', 'turn A']` in the last engine input. Cancellation/reuse probe above also passed. |
+| P2: first-write upsert races yield 500 | `main.py:228–244` uses PostgreSQL/SQLite dialect INSERT with `ON CONFLICT DO UPDATE` on the record key, removing SELECT-then-INSERT merge behavior. Storage primary-key definition remains at `storage.py:13–18`. | Four concurrent initial SQLite library writes pass in the regression. Independent PostgreSQL probes issued four concurrent first writes each to library, taste, and feedback: **all 12 responses were 200**. PostgreSQL collection locking and persistence tests also passed. |
+| P2: fragmented body buffering amplifies memory and replay cost | `security.py:15–38` coalesces bytes into a bytearray, checks its byte length before extension, and replays one message rather than retaining/popping an event list. The outer deadline also covers body reception. | 10,000-fragment coalescing regression passed. Repeated the original 100,000 one-byte-event tracemalloc probe, now including replay: **207,433 peak allocated bytes**, versus **19,201,712 bytes** in the original implementation. Replay returned exactly one 100,000-byte body with `more_body=False`. Existing streamed over-limit test still passed. |
+
+### Topology and cancellation bounds
+
+The striped locks are sufficient for the supported one-worker topology because all requests for the same owner/thread use the same in-process lock. Hash collisions may serialize unrelated threads but cannot lose their state. The stripes do not provide cross-process coordination: multiple workers or replicas require a database reservation/lock or equivalent shared serialization before this approval can be extended.
+
+The cancellation evidence covers cancellable async discovery work and subsequent writes, including releasing a held thread lock. It does not claim that Python can preempt synchronous CPU work, terminate an already-running `to_thread` function, or undo a database commit already completed before cancellation. No real-network client-disconnect/slow-upload test was performed. These limits do not reopen the reproduced late-discovery-write issue, whose original failing scenario now passes.
+
+## Discovery memory handoff
+
+The API now reads persisted `intent` and supplies it to the engine as `{"role": "discovery_state", "plan": ...}`, followed by a feedback state entry and the latest 16 transcript messages (`main.py:550–555`). It stores `result.memory` as `intent` alongside at most 20 transcript messages (`558–562`). This occurs inside the same thread serialization scope.
+
+An independent fixture returned an initial private marker in `DiscoveryResult.memory` and carried it forward from the supplied state on every turn:
+
+- Sent **14 sequential turns** through the real API/storage path. The final engine input still contained the original marker, even though its first transcript turn had rolled out of the window.
+- Final database state contained **20 transcript messages** and the original persisted intent. The last engine input contained **18 entries**: two state entries plus 16 transcript messages.
+- Closed the app and opened a fresh app against the same temporary SQLite database, reused the persisted session, and continued the thread. The engine received the original marker after restart.
+- Confirmed the private `memory` field was absent from every HTTP response examined.
+
+**Integration concern, not an API-fix blocker:** the API replaces persisted intent with `result.memory` on every successful turn. The AI engine must consume the `discovery_state` entry and return a complete, bounded merged intent each time, including on fallback/no-result turns. Returning default empty memory erases earlier intent; rebuilding only from the last 16 transcript messages loses old constraints. The fixture proves transport, persistence, truncation separation, and privacy, **not** the real engine's >12-turn preservation. The AI owner's final integration test should use the actual engine, set a constraint early, continue past transcript truncation, and verify both retention and an intentional later correction. That semantic implementation remains outside this scoped approval.
+
+---
+
+## Historical initial review (findings now resolved above)
+
 
 Reviewed only `backend/app/main.py`, `backend/app/storage.py`, `backend/app/security.py`, and `backend/tests/test_api_security.py`. No API or frontend source was changed. Findings below are from source inspection and isolated in-process reproductions using the supplied test fixtures and temporary SQLite databases. No running service was contacted.
 

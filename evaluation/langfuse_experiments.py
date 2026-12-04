@@ -10,6 +10,8 @@ from langfuse import Evaluation, Langfuse
 
 from evaluation.cases import CASES
 from evaluation.run import evaluate_case
+from evaluation.strategies import CASES as DISCOVERY_CASES
+from evaluation.strategies import evaluate_case as evaluate_strategy
 
 
 def main():
@@ -48,6 +50,36 @@ def main():
                 evaluators=[quality],
                 max_concurrency=1,
                 description="Original synthetic fixtures; not real-world quality claims",
+            )
+            print(result.format())
+        # Compare actual graph orchestration to a direct lexical strategy on the same fixtures.
+        # Live semantic strategies are tested separately only when a model endpoint is configured.
+        discovery_data = [
+            {"input": case, "expected_output": case["relevance"]} for case in DISCOVERY_CASES
+        ]
+
+        def discovery_quality(*, output, **kwargs):
+            scores = [
+                Evaluation(name="constraint_violations", value=len(output["violations"])),
+                Evaluation(name="tool_calls", value=output["tool_calls"]),
+                Evaluation(name="latency_ms", value=output["latency_ms"]),
+            ]
+            if output["ndcg_at_5"] is not None:
+                scores.append(Evaluation(name="ndcg_at_5", value=output["ndcg_at_5"]))
+            return scores
+
+        for strategy in ("direct_lexical", "verified_graph"):
+
+            async def discovery_task(*, item, _strategy=strategy, **kwargs):
+                return await evaluate_strategy(item["input"], _strategy)
+
+            result = client.run_experiment(
+                name=f"obsessia-discovery-v1-{strategy}",
+                data=discovery_data,
+                task=discovery_task,
+                evaluators=[discovery_quality],
+                max_concurrency=1,
+                description="Original synthetic retrieval/agent fixtures; no model/network catalog calls",
             )
             print(result.format())
     finally:

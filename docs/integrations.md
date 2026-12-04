@@ -31,7 +31,7 @@ One retained MCP process keeps the provider's shared rate limiter/cache alive. A
 
 Each MangaUpdates search branch scans at most two pages of 25, following `next_page` even after an empty locally filtered page. BL is the union of separate Yaoi and Shounen Ai requests, never their implicit intersection. Hidden-gem discovery asks for at most 100 observed votes; the ranking label describes this heuristic, not verified quality or obscurity. Additional pages are reported as potentially available.
 
-MangaUpdates supplies no authoritative safe-content rating. Absent explicit Hentai/Smut genre evidence, classification is **unknown**, including BL titles. Unknown and adult controls are separate: unknown requires `allow_unknown`; erotica/explicit require `allow_adult`. A warning explains the explicit unknown opt-in. The API independently filters all responses; the workflow and pure ranker also enforce controls. Allowing unknown content is not a guarantee of safe content. Dislikes operate on available provider tags, not an assurance that untagged themes are absent.
+MangaUpdates supplies no authoritative safe-content rating. Absent explicit Adult/Hentai/Smut genre evidence, classification is **unknown**, including BL titles. Unknown and adult controls are separate: unknown requires `allow_unknown`; erotica/explicit require `allow_adult`. A warning explains the explicit unknown opt-in. The API independently filters all responses; the workflow and pure ranker also enforce controls. Allowing unknown content is not a guarantee of safe content. Dislikes operate on available provider tags, not an assurance that untagged themes are absent.
 
 ## MangaDex: inspected reuse, optional only
 

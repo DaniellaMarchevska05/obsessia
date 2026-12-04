@@ -21,6 +21,52 @@ def make_client(tmp_path, discovery=None):
     return app, TestClient(app)
 
 
+def test_recommendations_retrieve_bounded_preference_pools_then_enforce_dislikes(tmp_path):
+    from app.domain import CatalogResult, Title
+
+    class PreferenceCatalog(FixtureCatalog):
+        calls = []
+
+        async def retrieve(self, query, category, hidden_gems, limit, filters):
+            self.calls.append((category, hidden_gems, limit, filters))
+            genre = filters["genres"][0]
+            return CatalogResult(
+                items=[
+                    Title(
+                        id=genre, title=f"Fixture {genre}", genres=[genre], content_rating="safe"
+                    ),
+                    Title(
+                        id="excluded",
+                        title="Fixture excluded",
+                        genres=[genre],
+                        tropes=["Cheating"],
+                        content_rating="safe",
+                    ),
+                ]
+            )
+
+    catalog = PreferenceCatalog()
+    app = create_app(f"sqlite+aiosqlite:///{tmp_path}/pools.db", catalog, FixtureDiscovery())
+    with TestClient(app) as c:
+        register(c)
+        c.headers["Origin"] = "http://localhost:5173"
+        c.put(
+            "/api/taste",
+            json={
+                "preferred_genres": ["Fantasy", "Romance", "Comedy"],
+                "disliked_tropes": ["Cheating"],
+            },
+        )
+        result = c.get("/api/recommendations?category=manhwa&hidden_gems=true").json()
+        ids = [r["title"]["id"] for r in result["items"]]
+        assert set(ids[:2]) == {"Fantasy", "Romance"}
+        assert "excluded" not in ids
+        assert catalog.calls == [
+            ("manhwa", True, 25, {"genres": ["Fantasy"]}),
+            ("manhwa", True, 25, {"genres": ["Romance"]}),
+        ]
+
+
 def test_saved_snapshots_obey_tightened_content_controls(tmp_path):
     app, client = make_client(tmp_path)
     with client as c:
