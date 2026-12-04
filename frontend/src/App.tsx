@@ -1,7 +1,12 @@
 import { CatalogShelves } from "./CatalogShelves";
 import { DiscoveryPage } from "./DiscoveryPage";
 import { Modal } from "./Modal";
-import { invalidateSession, StaleRequest } from "./api";
+import {
+  invalidateSession,
+  StaleRequest,
+  ApiError,
+  sessionVersion,
+} from "./api";
 import { useOperation } from "./requests";
 import { TitleDialog } from "./TitleDialog";
 import { AuthDialog } from "./AuthDialog";
@@ -32,6 +37,10 @@ const pages = [
 function App() {
   const [page, setPage] = useState("Explore"),
     [user, setUser] = useState<any>(null),
+    [authReady, setAuthReady] = useState(false),
+    [bootstrapError, setBootstrapError] = useState(""),
+    [bootstrapReload, setBootstrapReload] = useState(0),
+    [tasteOwner, setTasteOwner] = useState<string | null>(null),
     [auth, setAuth] = useState(false),
     [register, setRegister] = useState(false),
     [error, setError] = useState(""),
@@ -69,6 +78,8 @@ function App() {
     setNotice("");
     await operate(fn);
   };
+  const owner = user?.id || "anonymous";
+  const hydrated = authReady && tasteReady && tasteOwner === owner;
   const catalogKey = JSON.stringify([
     user?.id,
     taste.allow_unknown,
@@ -83,9 +94,35 @@ function App() {
       setError(e instanceof Error ? e.message : "Request failed.");
   };
   useEffect(() => {
+    let active = true;
+    const generation = sessionVersion();
+    setBootstrapError("");
     api("/auth/me")
-      .then((x) => setUser(x.user))
-      .catch(() => {});
+      .then((x) => {
+        if (!x?.user?.id) throw Error("Invalid session response");
+        if (active && generation === sessionVersion()) {
+          setUser(x.user);
+          setAuthReady(true);
+        }
+      })
+      .catch((e) => {
+        if (
+          !active ||
+          generation !== sessionVersion() ||
+          e instanceof StaleRequest
+        )
+          return;
+        if (e instanceof ApiError && e.status === 401) setAuthReady(true);
+        else
+          setBootstrapError(
+            "Could not check your session. Retry to load your catalog.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [bootstrapReload]);
+  useEffect(() => {
     api("/capabilities")
       .then(setCaps)
       .catch(() => {});
@@ -93,6 +130,7 @@ function App() {
   useEffect(() => {
     let active = true;
     setTasteReady(false);
+    setTasteOwner(null);
     setTasteError("");
     const controller = new AbortController();
     if (user)
@@ -100,6 +138,7 @@ function App() {
         .then((value) => {
           if (active) {
             setTaste(value);
+            setTasteOwner(user.id);
             setTasteReady(true);
           }
         })
@@ -111,6 +150,7 @@ function App() {
         });
     else {
       setTaste(defaultTaste);
+      setTasteOwner("anonymous");
       setTasteReady(true);
     }
     return () => {
@@ -122,6 +162,7 @@ function App() {
     let active = true;
     setError("");
     setLoading(true);
+    if (!hydrated) return;
     let path =
       page === "Explore"
         ? `/${view === "for-you" ? "recommendations" : "catalog"}?${new URLSearchParams({ query: search, category, hidden_gems: String(gems), allow_unknown: String(taste.allow_unknown), allow_adult: String(taste.allow_adult), limit: "24" })}`
@@ -163,6 +204,7 @@ function App() {
       active = false;
     };
   }, [
+    hydrated,
     page,
     search,
     category,
@@ -201,9 +243,14 @@ function App() {
   }, []);
   const signOut = () => {
     invalidateSession();
+    const generation = sessionVersion();
+    setAuthReady(false);
+    setBootstrapError("");
     clearPrivate();
     run(async () => {
       await api("/auth/logout", "POST");
+      if (generation !== sessionVersion()) return;
+      setAuthReady(true);
       setNotice("You are signed out.");
     });
   };
@@ -211,6 +258,8 @@ function App() {
     invalidateSession();
     clearPrivate();
     setUser(next);
+    setAuthReady(true);
+    setBootstrapError("");
   };
   const tasteDraft = useRef(taste);
   tasteDraft.current = taste;
@@ -327,6 +376,14 @@ function App() {
             </div>
           )}
         </div>
+        {bootstrapError && (
+          <p role="alert">
+            {bootstrapError}
+            <button onClick={() => setBootstrapReload((x) => x + 1)}>
+              Retry session
+            </button>
+          </p>
+        )}
         {tasteError && (
           <p role="alert" className="message error">
             {tasteError}{" "}
@@ -409,10 +466,14 @@ function App() {
                     Hidden gems
                   </button>
                   <button
+                    aria-label="Content controls"
                     aria-expanded={controls}
                     onClick={() => setControls(!controls)}
                   >
                     Content controls
+                    {hydrated && taste.allow_unknown
+                      ? " · Unrated included"
+                      : ""}
                   </button>
                 </div>
                 {controls && (
@@ -442,7 +503,7 @@ function App() {
                         <input
                           type="checkbox"
                           checked={taste[k]}
-                          disabled={!tasteReady}
+                          disabled={!hydrated}
                           onChange={(e) => {
                             updateContent(k, e.target.checked);
                           }}
@@ -478,14 +539,14 @@ function App() {
                     <p>
                       {taste.allow_unknown
                         ? "No stories found. Try another search, or return when the catalog is available."
-                        : "Unrated stories are tucked away by default. Many catalog titles have no verified content rating; you can choose to include them."}
+                        : "Your current filters hide unrated titles. Many catalog titles have no verified content rating; you can choose to include them."}
                     </p>
                     <button onClick={() => setControls(true)}>
                       Review content controls
                     </button>
                   </section>
                 )}
-                {!loading && catalogOwner === catalogKey && (
+                {hydrated && !loading && catalogOwner === catalogKey && (
                   <div className={home ? "shelf-track" : ""}>
                     {cards(home ? recentTitles : titles)}
                   </div>
@@ -501,6 +562,7 @@ function App() {
                   </details>
                 )}
                 {home &&
+                  hydrated &&
                   !loading &&
                   catalogOwner === catalogKey &&
                   titles.length > 0 && (
@@ -606,10 +668,10 @@ function App() {
           setRegister={setRegister}
           setUser={acceptUser}
           setAuth={setAuth}
-          loading={mutating || loading}
+          loading={mutating}
         />
       )}
-      {selected && (
+      {selected && hydrated && (
         <TitleDialog
           key={
             selected.id +

@@ -18,7 +18,7 @@ cp .env.example .env
 
 Open **http://127.0.0.1:5174**. API docs: **http://127.0.0.1:8010/docs**. Keep the two repositories as siblings, or set `MU_MCP_PROJECT` to the absolute MCP checkout path. The app starts the real, independent MangaUpdates MCP server over stdio and reuses its connection, cache and rate limiter.
 
-Create an account to save your library and preferences. No model key is needed for catalog search, library/collection management, deterministic conversational retrieval or ranking. On the discovery page, open **Content controls** if you want to include titles whose content rating is unknown. That choice is separate from adult content and BL preferences. MangaUpdates does not supply authoritative safe-content ratings; the app does not infer them from BL tags.
+Browse immediately without an account; create one to save your library and preferences. No model key is needed for catalog search, library/collection management, deterministic conversational retrieval or ranking. New visitors see unrated titles by default, while known adult content stays off. Use **Content controls** to hide unrated titles; existing saved restrictions are preserved. These settings are separate from BL preferences. MangaUpdates does not supply authoritative safe-content ratings; the app does not infer them from BL tags.
 
 For optional free screenshot text recognition, install Tesseract (`brew install tesseract` on macOS, `apt-get install tesseract-ocr` on Debian/Ubuntu). Vision-based panel interpretation needs a separately configured compatible model. Neither path claims a certain identification from an uncertain image.
 

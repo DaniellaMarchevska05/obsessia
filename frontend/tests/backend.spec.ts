@@ -7,6 +7,7 @@ test("real account, preferences, collection and reading lifecycle", async ({
     "Run npm run test:e2e with the fixture backend on port 8001",
   );
   await page.goto("/");
+  await expect(page.locator(".titlecard").first()).toBeVisible();
   await page
     .getByRole("button", { name: "Sign in", exact: false })
     .first()

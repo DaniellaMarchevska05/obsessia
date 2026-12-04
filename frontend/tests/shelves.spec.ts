@@ -53,7 +53,8 @@ test("home shelves are bounded, focused views stop shelf fetching, and covers st
     queries.every(
       (q) =>
         q.searchParams.get("limit") === "24" &&
-        q.searchParams.get("allow_unknown") === "false",
+        q.searchParams.get("allow_unknown") === "true" &&
+        q.searchParams.get("allow_adult") === "false",
     ),
   ).toBe(true);
   // Mobile keeps two navigation rows and 44px search/filter targets; 360px
@@ -111,9 +112,9 @@ test("shelf errors retry independently and permission changes replace shelf resu
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Retry Boys’ love" }).click();
-  await expect(page.getByRole("region", { name: "Boys’ love" })).toContainText(
-    "No eligible titles",
-  );
+  await expect(
+    page.getByRole("region", { name: "Boys’ love" }).locator(".titlecard"),
+  ).toHaveCount(1);
   await page
     .getByRole("button", { name: "Content controls", exact: true })
     .click();

@@ -1,5 +1,7 @@
 # UI/UX audit — December 2026
 
+The initial design-system audit below records its original 54-test acceptance. The subsequent [first-visit correction](first-visit.md) populates anonymous browsing, preserves saved content restrictions and adds session-transition regressions.
+
 ## Scope and ownership
 
 Preserve the user-selected AniList/Lezhin direction while correcting layout, typography, spacing, responsive behavior and form ergonomics. `obsessia-ui` implements `frontend/**` at medium reasoning effort. `obsessia-ai` independently reviews at high effort, confirmed through the supported Codex model/effort controls. The lead owns documentation, real-provider acceptance, Git and CI. Coordination uses the existing Herdr agents in workspace w6.

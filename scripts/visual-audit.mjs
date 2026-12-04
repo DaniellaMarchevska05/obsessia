@@ -132,14 +132,18 @@ try {
         .getByRole("button", { name: "Content controls", exact: true })
         .waitFor();
       await page.waitForTimeout(500);
-      await capture("explore-restricted");
+      await capture("first-visit");
       await page
         .getByRole("button", { name: "Content controls", exact: true })
         .click();
       await capture("content-controls");
       await page
+        .getByLabel("Include titles with unknown content ratings")
+        .uncheck();
+      await page
         .getByRole("button", { name: "Content controls", exact: true })
         .click();
+      await capture("explore-restricted");
     });
     await step("authentication", async () => {
       await page

@@ -283,7 +283,14 @@ def create_app(database_url=None, catalog=None, discovery=None):
 
     async def profile(request, allow_unknown=None, allow_adult=None, inferred=False):
         account = await user(request, False)
-        p = TasteProfile.model_validate((await get(account.id, "taste") if account else None) or {})
+        saved = await get(account.id, "taste") if account else None
+        # First-time browsing includes unrated catalog entries; known adult content stays off.
+        # Any saved record (even {}) uses conservative model defaults for absent fields.
+        p = (
+            TasteProfile(allow_unknown=True)
+            if saved is None
+            else TasteProfile.model_validate(saved)
+        )
         if inferred and account:
             history = await records(account.id, "library")
             genres, tropes = history_tags(history)
