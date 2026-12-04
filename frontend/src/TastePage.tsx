@@ -1,0 +1,108 @@
+import { useRequests, useOperation } from "./requests";
+import type { Dispatch, SetStateAction } from "react";
+import { type Taste } from "./api";
+export function TastePage({
+  taste,
+  setTaste,
+  setNotice,
+  loading,
+}: {
+  taste: Taste;
+  setTaste: Dispatch<SetStateAction<Taste>>;
+  setNotice: Dispatch<SetStateAction<string>>;
+  loading: boolean;
+}) {
+  const request = useRequests();
+  const { run, error, busy, retry } = useOperation();
+  return (
+    <form
+      className="taste"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(async () => {
+          const cleaned = { ...taste };
+          for (const key of [
+            "preferred_genres",
+            "preferred_tropes",
+            "disliked_tropes",
+            "preferred_settings",
+            "preferred_archetypes",
+            "dealbreakers",
+          ] as const) {
+            cleaned[key] = [
+              ...new Set(taste[key].map((term) => term.trim()).filter(Boolean)),
+            ];
+          }
+          await request("/taste", "PUT", cleaned);
+          setTaste(cleaned);
+          setNotice("Your preferences are saved.");
+        });
+      }}
+    >
+      {error && (
+        <p role="alert">
+          {error}
+          <button type="button" onClick={retry}>
+            Retry save
+          </button>
+        </p>
+      )}
+      {(
+        [
+          "preferred_genres",
+          "preferred_tropes",
+          "disliked_tropes",
+          "preferred_settings",
+          "preferred_archetypes",
+          "dealbreakers",
+        ] as const
+      ).map((k) => (
+        <label key={k}>
+          {k.replaceAll("_", " ")}
+          <input
+            value={taste[k].join(",")}
+            onChange={(e) =>
+              setTaste({ ...taste, [k]: e.target.value.split(",") })
+            }
+          />
+          <small>Separate choices with commas.</small>
+        </label>
+      ))}
+      <fieldset>
+        <legend>Content and discovery</legend>
+        {(["allow_adult", "allow_unknown", "spoiler_safe"] as const).map(
+          (k) => (
+            <label key={k}>
+              <input
+                type="checkbox"
+                checked={taste[k]}
+                onChange={(e) => setTaste({ ...taste, [k]: e.target.checked })}
+              />
+              {k.replaceAll("_", " ")}
+            </label>
+          ),
+        )}
+        <label>
+          Familiar worlds → New territory
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            value={taste.novelty_weight}
+            onChange={(e) =>
+              setTaste({
+                ...taste,
+                novelty_weight: Number(e.target.value),
+              })
+            }
+          />
+        </label>
+        <p>BL preferences do not change your content permissions.</p>
+      </fieldset>
+      <button className="primary" disabled={loading || busy}>
+        Save my taste
+      </button>
+    </form>
+  );
+}

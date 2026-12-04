@@ -1,0 +1,134 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: obsessia
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: obsessia_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U obsessia -d obsessia_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://obsessia:ci-only-password@localhost:5432/obsessia_test
+      DEEPEVAL_TELEMETRY_OPT_OUT: 'YES'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.7'
+          enable-cache: true
+      - run: uv sync --frozen --group evaluation --python 3.12
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+      - run: uv run --group evaluation ruff check backend evaluation
+      - run: uv run --group evaluation pytest --cov=app --cov-report=term-missing --cov-report=xml -q
+      - run: uv run --group evaluation python -m evaluation.run --gate --output evaluation/results/ranking.json
+      - run: uv run --group evaluation python -m evaluation.deepeval_gate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evaluation-and-coverage
+          path: |
+            evaluation/results/
+            coverage.xml
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.7'
+      - run: uv sync --frozen --python 3.12
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Browser flows against real API and deterministic catalog fixtures
+        env:
+          ALLOWED_ORIGINS: http://localhost:5174
+        run: |
+          mkdir -p .runtime
+          uv run uvicorn evaluation.e2e_server:app --host 127.0.0.1 --port 8001 --no-access-log > .runtime/e2e.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            echo "API readiness attempt ${attempt}"
+            if curl -fsS http://127.0.0.1:8001/api/health; then break; fi
+            sleep 1
+          done
+          npm --prefix frontend run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-failures
+          path: frontend/test-results/
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t obsessia-api .
+      - run: docker build -f infra/frontend.Dockerfile -t obsessia-web .
+      - name: Smoke test API container
+        run: |
+          docker run -d --name obsessia-api -p 127.0.0.1:8000:8000 obsessia-api
+          for attempt in $(seq 1 30); do
+            echo "Health check attempt ${attempt}"
+            if curl -fsS http://127.0.0.1:8000/api/health; then exit 0; fi
+            sleep 2
+          done
+          docker logs obsessia-api
+          exit 1
+      - name: Fetch independently maintained catalog provider
+        run: |
+          git clone https://github.com/DaniellaMarchevska05/mangaupdates-mcp.git ../mangaupdates-mcp
+          git -C ../mangaupdates-mcp checkout e22ce5853b1b2f34fceb8dc3db5368077c6d074a
+      - name: Verify Compose database, web proxy and actual MCP transport
+        run: |
+          cp .env.example .env
+          export POSTGRES_PASSWORD=ci-compose-only-password
+          docker compose up --build --wait --wait-timeout 180
+          curl --fail --retry 5 --retry-delay 2 http://localhost:3000/api/health
+          curl --fail http://localhost:3000/ | head -c 200
+          docker compose exec -T api /app/.venv/bin/python - <<'PY'
+          import asyncio
+          import httpx
+          from mcp import ClientSession
+          from mcp.client.streamable_http import streamable_http_client
+
+          async def check():
+              async with httpx.AsyncClient(headers={"Host": "localhost:8000"}) as client:
+                  async with streamable_http_client("http://mangaupdates:8000/mcp", http_client=client) as streams:
+                      async with ClientSession(streams[0], streams[1]) as session:
+                          await session.initialize()
+                          names = {tool.name for tool in (await session.list_tools()).tools}
+                          assert {"discover_series", "get_series"} <= names, names
+                          print("Real MangaUpdates MCP schema verified")
+          asyncio.run(check())
+          PY
+          curl --fail http://localhost:3000/api/auth/register \
+            -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' \
+            -d '{"email":"compose@example.test","password":"compose-only-test-password","display_name":"Compose check"}'
+      - name: Compose failure logs
+        if: failure()
+        run: POSTGRES_PASSWORD=ci-compose-only-password docker compose logs --tail 80

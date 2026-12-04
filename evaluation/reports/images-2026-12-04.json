@@ -1,0 +1,64 @@
+{
+  "measured_at": "2026-12-04T16:29:59.771591+00:00",
+  "scope": "Three original title-card/blank images; NOT representative manga screenshot identification",
+  "live_catalog": true,
+  "cases": [
+    {
+      "case": "popular-title-card",
+      "ocr_text_match": true,
+      "ocr_latency_ms": 72.13,
+      "candidate_ids": [
+        "mu:17360452316",
+        "mu:70081410088",
+        "mu:34365910865",
+        "mu:44809335981",
+        "mu:66777324454"
+      ],
+      "candidate_hit": true,
+      "route": "image_candidates",
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls.",
+        "Some candidates failed identity, source, or content verification and were omitted.",
+        "OCR/vision clues can be wrong; compare candidates with the original image."
+      ],
+      "total_latency_ms": 7839.45
+    },
+    {
+      "case": "bl-title-card",
+      "ocr_text_match": true,
+      "ocr_latency_ms": 79.71,
+      "candidate_ids": [
+        "mu:64008167956",
+        "mu:49353612408",
+        "mu:69715246312",
+        "mu:592599423",
+        "mu:37686995453",
+        "mu:70234649748"
+      ],
+      "candidate_hit": true,
+      "route": "image_candidates",
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls.",
+        "OCR/vision clues can be wrong; compare candidates with the original image."
+      ],
+      "total_latency_ms": 8053.09
+    },
+    {
+      "case": "blank-abstention",
+      "ocr_text_match": true,
+      "ocr_latency_ms": 71.37,
+      "candidate_ids": [],
+      "candidate_hit": true,
+      "route": "image_unidentified",
+      "warnings": [
+        "No image identification was made."
+      ],
+      "total_latency_ms": 137.86
+    }
+  ],
+  "ocr_accuracy": 1.0,
+  "candidate_hit_rate": 1.0,
+  "vision_model_tested": false
+}

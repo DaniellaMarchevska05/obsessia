@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-04",
+  "scope": "Live local HTTP flow, real PostgreSQL and sibling MangaUpdates MCP, no paid model",
+  "passed": [
+    "registration",
+    "taste preferences",
+    "BL title search",
+    "reading progress and rating",
+    "collection membership",
+    "reading DNA",
+    "recommendations",
+    "verified title finder",
+    "logout access denial"
+  ],
+  "verified_title": {
+    "id": "mu:64008167956",
+    "title": "Heesu in Class 2"
+  },
+  "recommendation_count": 6,
+  "candidate_count": 5,
+  "elapsed_seconds": 17.81
+}

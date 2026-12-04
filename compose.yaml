@@ -1,0 +1,67 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: obsessia
+      POSTGRES_USER: obsessia
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U obsessia -d obsessia"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+  mangaupdates:
+    build:
+      context: ../mangaupdates-mcp
+    environment:
+      MU_HOST: 0.0.0.0
+      MU_PORT: 8000
+      MU_REQUEST_INTERVAL: 1
+      MU_CACHE_TTL: 300
+    restart: unless-stopped
+  api:
+    build: .
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_USER: obsessia
+      POSTGRES_DB: obsessia
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+      MU_MCP_URL: http://mangaupdates:8000/mcp
+      MU_MCP_HOST_HEADER: localhost:8000
+    depends_on:
+      db:
+        condition: service_healthy
+      mangaupdates:
+        condition: service_started
+    restart: unless-stopped
+  web:
+    build:
+      context: .
+      dockerfile: infra/frontend.Dockerfile
+    ports:
+      - "127.0.0.1:3000:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+  qdrant:
+    image: qdrant/qdrant:v1.16.3
+    profiles: [semantic]
+    volumes:
+      - qdrant_data:/qdrant/storage
+    restart: unless-stopped
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.143.0
+    profiles: [telemetry]
+    command: ["--config=/etc/otel/config.yaml"]
+    volumes:
+      - ./infra/otel.yaml:/etc/otel/config.yaml:ro
+
+volumes:
+  postgres_data:
+  qdrant_data:
