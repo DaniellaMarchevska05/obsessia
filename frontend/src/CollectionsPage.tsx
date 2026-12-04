@@ -23,7 +23,7 @@ export function CollectionsPage({
         </p>
       )}
       <form
-        className="search"
+        className="collection-form"
         onSubmit={(e) => {
           e.preventDefault();
           const f = e.currentTarget;
@@ -39,24 +39,35 @@ export function CollectionsPage({
           });
         }}
       >
-        <input
-          name="name"
-          aria-label="Collection name"
-          placeholder="Name a new collection"
-          required
-        />
-        <input
-          name="description"
-          aria-label="Collection description"
-          placeholder="A note about this shelf"
-        />
-        <input
-          type="color"
-          name="color"
-          aria-label="Collection color"
-          defaultValue="#702d49"
-        />
-        <button>Create shelf</button>
+        <label>
+          Collection name
+          <input
+            name="name"
+            aria-label="Collection name"
+            placeholder="Name a new collection"
+            required
+          />
+        </label>
+        <label>
+          Description
+          <input
+            name="description"
+            aria-label="Collection description"
+            placeholder="A note about this shelf"
+          />
+        </label>
+        <label className="collection-color">
+          Shelf color
+          <input
+            type="color"
+            name="color"
+            aria-label="Collection color"
+            defaultValue="#b32735"
+          />
+        </label>
+        <button className="primary" disabled={busy}>
+          Create shelf
+        </button>
       </form>
       {!collections.length && !loading && (
         <section className="empty">
@@ -71,6 +82,7 @@ export function CollectionsPage({
           style={{ borderColor: c.color }}
         >
           <form
+            className="collection-form"
             onSubmit={(e) => {
               e.preventDefault();
               const d = new FormData(e.currentTarget);
@@ -84,17 +96,23 @@ export function CollectionsPage({
               });
             }}
           >
-            <input
-              aria-label="Rename collection"
-              name="name"
-              defaultValue={c.name}
-              required
-            />
-            <input
-              aria-label="Edit description"
-              name="description"
-              defaultValue={c.description}
-            />
+            <label>
+              Collection name
+              <input
+                aria-label="Rename collection"
+                name="name"
+                defaultValue={c.name}
+                required
+              />
+            </label>
+            <label>
+              Description
+              <input
+                aria-label="Edit description"
+                name="description"
+                defaultValue={c.description}
+              />
+            </label>
             <label className="collection-color">
               Shelf color
               <input
@@ -104,36 +122,46 @@ export function CollectionsPage({
                 defaultValue={c.color}
               />
             </label>
-            <button>Save changes</button>
-            <button
-              type="button"
-              onClick={() =>
-                run(async () => {
-                  await request("/collections/" + c.id, "DELETE");
-                  setReload((x) => x + 1);
-                })
-              }
-            >
-              Delete shelf
-            </button>
+            <div className="form-actions">
+              <button className="primary" disabled={busy}>
+                Save changes
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  run(async () => {
+                    await request("/collections/" + c.id, "DELETE");
+                    setReload((x) => x + 1);
+                  })
+                }
+              >
+                Delete shelf
+              </button>
+            </div>
           </form>
-          {cards(c.titles || [])}
-          {(c.titles || []).map((t) => (
-            <button
-              key={t.id}
-              onClick={() =>
-                run(async () => {
-                  await request(
-                    `/collections/${c.id}/titles/${encodeURIComponent(t.id)}`,
-                    "DELETE",
-                  );
-                  setReload((x) => x + 1);
-                })
-              }
-            >
-              Remove {t.title}
-            </button>
-          ))}
+          <div className="grid">
+            {(c.titles || []).map((t) => (
+              <div className="collection-item" key={t.id}>
+                {cards([t])}
+                <button
+                  className="remove-title"
+                  aria-label={`Remove from shelf: ${t.title}`}
+                  key={t.id}
+                  onClick={() =>
+                    run(async () => {
+                      await request(
+                        `/collections/${c.id}/titles/${encodeURIComponent(t.id)}`,
+                        "DELETE",
+                      );
+                      setReload((x) => x + 1);
+                    })
+                  }
+                >
+                  Remove from shelf
+                </button>
+              </div>
+            ))}
+          </div>
         </section>
       ))}
     </>

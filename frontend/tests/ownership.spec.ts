@@ -167,7 +167,7 @@ test("switching mode cancels obsolete results and same-mode selection preserves 
   await page.getByRole("button", { name: "Find a forgotten title" }).click();
   delayed.release();
   await page.getByLabel("Your story clues").fill("new mode");
-  await page.getByRole("button", { name: "Find my next chapter" }).click();
+  await page.getByRole("button", { name: "Find this title" }).click();
   await expect.poll(() => bodies.length).toBe(2);
   expect(bodies[1].thread_id).toBeUndefined();
   await expect(
@@ -175,7 +175,7 @@ test("switching mode cancels obsolete results and same-mode selection preserves 
   ).toBeVisible();
   await page.getByRole("button", { name: "Find a forgotten title" }).click();
   await page.getByLabel("Your story clues").fill("continue");
-  await page.getByRole("button", { name: "Find my next chapter" }).click();
+  await page.getByRole("button", { name: "Find this title" }).click();
   await expect.poll(() => bodies.length).toBe(3);
   expect(bodies[2].thread_id).toBe("old-thread");
 });

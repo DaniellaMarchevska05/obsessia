@@ -64,7 +64,7 @@ See [evaluation instructions](docs/evaluation.md) for browser tests, live catalo
 
 ## Architecture and limitations
 
-[Architecture](docs/architecture.md) · [Operations and security](docs/operations.md) · [Evaluation](docs/evaluation.md) · [Integration research](docs/integrations.md) · [Delivery evidence](docs/delivery.md)
+[Architecture](docs/architecture.md) · [Operations and security](docs/operations.md) · [Evaluation](docs/evaluation.md) · [Integration research](docs/integrations.md) · [Design system](docs/design-system.md) · [UI audit](docs/ui-audit.md) · [Delivery evidence](docs/delivery.md)
 
 The MVP is a discovery and personal tracking tool, not a chapter reader. It does not scrape chapters or promise licensed reading availability. Catalog metadata, external cover images and provider uptime remain upstream concerns. Provider attribution stays attached to every title; cover rights belong to their owners. No external covers are bundled in the repository. The editorial evaluation sample is small and must not be interpreted as population-wide quality evidence.
 

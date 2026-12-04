@@ -18,8 +18,13 @@ export function AuthDialog({
   const request = useRequests();
   const { run, error, busy, retry } = useOperation();
   return (
-    <Modal labelledBy="auth-title" onClose={() => setAuth(false)}>
+    <Modal
+      className="auth-dialog"
+      labelledBy="auth-title"
+      onClose={() => setAuth(false)}
+    >
       <form
+        className="auth-form"
         onSubmit={(e) => {
           e.preventDefault();
           const d = new FormData(e.currentTarget);
@@ -43,7 +48,7 @@ export function AuthDialog({
           ×
         </button>
         <h2 id="auth-title">
-          {register ? "Make yourself at home." : "Welcome back."}
+          {register ? "Create your account" : "Sign in to Obsessia"}
         </h2>
         {error && (
           <p role="alert">
@@ -67,18 +72,30 @@ export function AuthDialog({
           Password
           <input
             name="password"
+            aria-label="Password"
             type="password"
             minLength={10}
+            aria-describedby={register ? "password-hint" : undefined}
             autoComplete={register ? "new-password" : "current-password"}
             required
           />
+          {register && (
+            <small id="password-hint">Use at least 10 characters.</small>
+          )}
         </label>
         <button className="primary" disabled={loading || busy}>
           {register ? "Create account" : "Sign in"}
         </button>
-        <button type="button" onClick={() => setRegister(!register)}>
-          {register ? "Already have an account?" : "Create an account"}
-        </button>
+        <p className="auth-switch">
+          {register ? "Already a member?" : "New to Obsessia?"}{" "}
+          <button
+            className="text-action"
+            type="button"
+            onClick={() => setRegister(!register)}
+          >
+            {register ? "Sign in instead" : "Create an account"}
+          </button>
+        </p>
       </form>
     </Modal>
   );

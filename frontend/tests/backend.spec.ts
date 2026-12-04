@@ -26,7 +26,7 @@ test("real account, preferences, collection and reading lifecycle", async ({
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Your taste", exact: false }).click();
-  await page.getByLabel("preferred genres", { exact: false }).fill("romance");
+  await page.getByLabel("Preferred genres", { exact: false }).fill("romance");
   await page.getByLabel("allow unknown").check();
   await page.getByRole("button", { name: "Save my taste" }).click();
   await expect(page.getByRole("status")).toContainText("saved");

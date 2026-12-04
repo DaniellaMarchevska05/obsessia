@@ -94,7 +94,10 @@ export function LibraryPage({
       )}
       {visible.map((e) => (
         <section className="libraryrow" key={e.title.id}>
-          <button onClick={() => setSelected(e.title)}>
+          <button
+            aria-label={`Open ${e.title.title}`}
+            onClick={() => setSelected(e.title)}
+          >
             <Cover title={e.title} />
           </button>
           <div>

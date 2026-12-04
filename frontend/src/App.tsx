@@ -295,7 +295,11 @@ function App() {
           <button onClick={() => setAuth(true)}>Sign in</button>
         )}
       </header>
-      <main id="main" className={page === "Explore" ? "explore" : undefined}>
+      <main
+        tabIndex={-1}
+        id="main"
+        className={page === "Explore" ? "explore" : undefined}
+      >
         <div className="pagehead">
           <h1>
             {page === "Explore"
@@ -306,6 +310,22 @@ function App() {
                   : category[0].toUpperCase() + category.slice(1)
               : page}
           </h1>
+          {page === "Explore" && (
+            <div className="tabs">
+              <button
+                aria-pressed={view === "browse"}
+                onClick={() => setView("browse")}
+              >
+                Browse
+              </button>
+              <button
+                aria-pressed={view === "for-you"}
+                onClick={() => setView("for-you")}
+              >
+                For you
+              </button>
+            </div>
+          )}
         </div>
         {tasteError && (
           <p role="alert" className="message error">
@@ -344,19 +364,23 @@ function App() {
           <>
             {page === "Explore" && (
               <>
-                <div className="tabs">
-                  <button
-                    aria-pressed={view === "browse"}
-                    onClick={() => setView("browse")}
+                <div className="catalog-tools">
+                  <form
+                    className="search"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      setView("browse");
+                      setSearch(query);
+                    }}
                   >
-                    Browse
-                  </button>
-                  <button
-                    aria-pressed={view === "for-you"}
-                    onClick={() => setView("for-you")}
-                  >
-                    For you
-                  </button>
+                    <input
+                      aria-label="Search titles"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Search by title…"
+                    />
+                    <button type="submit">Search</button>
+                  </form>
                 </div>
                 {view === "for-you" && (
                   <p>
@@ -365,22 +389,6 @@ function App() {
                       : "Sign in to personalize recommendations. These use default content preferences."}
                   </p>
                 )}
-                <form
-                  className="search"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    setView("browse");
-                    setSearch(query);
-                  }}
-                >
-                  <input
-                    aria-label="Search titles"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search by title…"
-                  />
-                  <button type="submit">Search</button>
-                </form>
                 <div className="toolbar">
                   <div className="tabs">
                     {["all", "bl", "manga", "manhwa", "manhua"].map((c) => (

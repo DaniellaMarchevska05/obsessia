@@ -70,13 +70,18 @@ function DiscoverySession({
         ) : (
           <>
             <h2>
-              “Something slow burn,
-              <br />
-              with people who feel real.”
+              {mode === "title_finder"
+                ? "Find a title you remember"
+                : mode === "image"
+                  ? "Identify a story from an image"
+                  : "What would you like to read?"}
             </h2>
-            <p>
-              Tell us what matters: mood, setting, relationships, and what you’d
-              rather avoid.
+            <p id="discovery-hint">
+              {mode === "title_finder"
+                ? "Describe a scene, character, setting, or any words you remember. Partial clues are welcome."
+                : mode === "image"
+                  ? "Upload a cover or panel with readable text or visual clues. Add any context you remember; a match is not guaranteed."
+                  : "Tell us what matters: mood, setting, relationships, and what you’d rather avoid."}
             </p>
           </>
         )}
@@ -154,8 +159,12 @@ function DiscoverySession({
                     name="image"
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
+                    aria-describedby="image-formats"
                     required
                   />
+                  <small id="image-formats">
+                    PNG, JPEG or WebP, up to 5 MB.
+                  </small>
                 </label>
               </>
             )}
@@ -165,11 +174,23 @@ function DiscoverySession({
                 required={mode !== "image"}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="What are you looking for?"
+                placeholder={
+                  mode === "title_finder"
+                    ? "A scene, character name, or remembered phrase…"
+                    : mode === "image"
+                      ? "Optional context about this image…"
+                      : "What are you looking for?"
+                }
               />
             </label>
             <button disabled={busy} className="primary">
-              {busy ? "Thinking…" : "Find my next chapter"}
+              {busy
+                ? "Searching…"
+                : mode === "title_finder"
+                  ? "Find this title"
+                  : mode === "image"
+                    ? "Identify image"
+                    : "Find my next chapter"}
             </button>
           </form>
         )}

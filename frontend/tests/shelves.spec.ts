@@ -56,8 +56,10 @@ test("home shelves are bounded, focused views stop shelf fetching, and covers st
         q.searchParams.get("allow_unknown") === "false",
     ),
   ).toBe(true);
+  // Mobile keeps two navigation rows and 44px search/filter targets; 360px
+  // bounds their deliberate vertical budget. Desktop retains its 280px bound.
   const box = await page.locator(".cover").first().boundingBox();
-  expect(box!.y).toBeLessThan(info.project.name === "mobile" ? 320 : 280);
+  expect(box!.y).toBeLessThan(info.project.name === "mobile" ? 360 : 280);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
