@@ -90,7 +90,7 @@ for (const login of [false, true])
     expect(queries).toHaveLength(0);
     await expect(page.locator(".cover")).toHaveCount(0);
     prefs.release();
-    await expect.poll(() => queries.length).toBe(1);
+    await expect.poll(() => queries.length).toBe(5);
     expect(queries[0]).toContain("allow_unknown=false");
     expect(queries[0]).toContain("allow_adult=false");
   });
@@ -116,7 +116,7 @@ test("session bootstrap error stays closed and retries before anonymous discover
   ).toBeVisible();
   expect(catalog).toBe(0);
   await page.getByRole("button", { name: "Retry session" }).click();
-  await expect.poll(() => catalog).toBe(1);
+  await expect.poll(() => catalog).toBe(5);
 });
 
 for (const state of ["pending", "failed", "logout"] as const)
@@ -155,7 +155,7 @@ for (const state of ["pending", "failed", "logout"] as const)
     });
     await page.goto("/");
     if (state === "logout") {
-      await expect.poll(() => queries.length).toBe(1);
+      await expect.poll(() => queries.length).toBe(5);
       queries.length = 0;
       await page.getByRole("button", { name: "Sign out", exact: true }).click();
       await expect(
@@ -178,7 +178,7 @@ for (const state of ["pending", "failed", "logout"] as const)
       .getByRole("button", { name: "Sign in", exact: true })
       .click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect.poll(() => queries.length).toBe(1);
+    await expect.poll(() => queries.length).toBe(5);
     expect(queries[0]).toContain("allow_unknown=false");
     delayed.release();
     await page.waitForTimeout(100);

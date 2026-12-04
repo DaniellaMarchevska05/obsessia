@@ -1,5 +1,7 @@
 # First-visit discovery
 
+The first-visit policy below remains in force. The later [editorial-shelf update](editorial-shelves.md) replaces the original home sections with genre-focused, popularity-ordered entry points; the screenshot counts here describe the earlier acceptance snapshot.
+
 A fresh browser previously showed an empty catalog because the default excluded unrated records. MangaUpdates often lacks an authoritative content rating, so this filtered out the available shelves before a reader could discover anything.
 
 Anonymous visitors and accounts without a saved taste record now include unrated titles, with known explicit and erotica titles still excluded. The browse toolbar visibly says “Unrated included”; readers can turn this off in Content controls. Unknown ratings stay unknown, and BL remains separate from adult-content settings. Existing saved preferences, including legacy partial records, retain their conservative defaults. No saved data is migrated.

@@ -24,7 +24,7 @@ For optional free screenshot text recognition, install Tesseract (`brew install 
 
 ## What works
 
-- Browse and search real catalog records, alternative titles, manga/manhwa/manhua categories, BL, and bounded low-vote discovery.
+- Start with popular shoujo, BL, historical romance, josei romance and fantasy/adventure shelves. Search real catalog records, alternative titles, manga/manhwa/manhua categories and bounded low-vote discovery.
 - Save reading status, chapter progress, 1–10 ratings, favorites, dropped titles and wishlists; edit visual collections.
 - Set preferred/disliked tropes, genres, settings, character archetypes and dealbreakers independently of content permissions.
 - Get personalized ranked candidates with grounded explanations. The ranker combines weighted metadata, reading history, feedback and novelty; scores are **ranking signals, not match probabilities**.

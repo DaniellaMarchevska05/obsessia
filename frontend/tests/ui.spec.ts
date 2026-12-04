@@ -24,7 +24,7 @@ test("unknown content is an explicit choice independent of BL", async ({
     }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Review content controls" })
+    .getByRole("button", { name: "Content controls", exact: true })
     .first()
     .click();
   const request = page.waitForRequest((r) =>

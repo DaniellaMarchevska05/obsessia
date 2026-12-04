@@ -56,7 +56,9 @@ function TitleEditor({
                 target="_blank"
                 rel="noreferrer"
               >
-                {s.attribution || s.provider}
+                {s.provider.toLowerCase() === "mangaupdates"
+                  ? "MangaUpdates"
+                  : s.provider}
               </a>
             </p>
           ))}

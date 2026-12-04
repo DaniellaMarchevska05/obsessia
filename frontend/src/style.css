@@ -1050,3 +1050,15 @@ dialog > .tabs {
     scroll-behavior: auto !important;
   }
 }
+
+.toolbar + .shelf,
+.controls + .shelf {
+  margin-top: 0;
+}
+
+.back-to-browse {
+  margin-bottom: var(--space-2);
+}
+.focused-shelf-count {
+  justify-content: flex-end;
+}

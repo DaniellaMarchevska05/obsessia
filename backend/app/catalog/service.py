@@ -11,12 +11,13 @@ import httpx
 from app.domain import CatalogResult, Title
 from app.observability import operation
 
+from .editorial import EDITORIAL_SHELVES, editorial_pool
 from .mcp_client import MCPConfig, MCPConnection, ProviderUnavailable, structured
 from .normalize import deduplicate, from_mangadex, from_mu, key
 
 UNKNOWN_WARNING = (
     "MangaUpdates does not provide authoritative content ratings. Unclassified titles are "
-    "hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. "
+    "unrated, not verified safe; their visibility follows your unknown-content setting. "
     "BL is independent of adult-content controls."
 )
 
@@ -45,6 +46,9 @@ class CatalogService:
         self._slots = asyncio.Semaphore(3)
         self._md_lock = asyncio.Lock()
         self._md_last = 0.0
+        # Five fixed keys; cache detached candidate pools, never user policy decisions.
+        self._editorial_cache: dict[str, tuple[float, CatalogResult]] = {}
+        self._editorial_locks = {shelf: asyncio.Lock() for shelf in EDITORIAL_SHELVES}
 
     def capabilities(self) -> dict:
         return {
@@ -165,6 +169,40 @@ class CatalogService:
     async def search(self, query="", category="all", hidden_gems=False, limit=24) -> CatalogResult:
         return await self.retrieve(query, category, hidden_gems, limit)
 
+    async def editorial(self, shelf_id: str, limit: int = 24) -> CatalogResult:
+        """Popularity-ordered genre candidates; callers apply effective content policy.
+
+        Fixed IDs only, limit 1..50. A cache miss reads at most two pages per
+        branch (four for the BL union) through the existing rate-limited MCP.
+        Successful pools live for five minutes and concurrent same-shelf calls
+        coalesce. No MangaDex fallback can silently replace these genre shelves.
+        """
+        if shelf_id not in EDITORIAL_SHELVES:
+            raise ValueError("Unsupported editorial shelf")
+        limit = max(1, min(int(limit), 50))
+        if not self.mu.config.configured:
+            return CatalogResult(warnings=["Editorial shelves require a MangaUpdates MCP server."])
+        with operation("catalog.search", kind="tool"):
+            async with self._editorial_locks[shelf_id]:
+                cached = self._editorial_cache.get(shelf_id)
+                if cached and cached[0] > time.monotonic():
+                    pool = cached[1].model_copy(deep=True)
+                else:
+                    async with self._slots:
+                        pool, complete = await editorial_pool(self.mu, shelf_id)
+                    if any(t.content_rating == "unknown" for t in pool.items):
+                        pool.warnings.append(UNKNOWN_WARNING)
+                    if complete:
+                        self._editorial_cache[shelf_id] = (
+                            time.monotonic() + 300,
+                            pool.model_copy(deep=True),
+                        )
+                for title in pool.items:
+                    self._remember(title)
+                pool.has_more = pool.has_more or len(pool.items) > limit
+                pool.items = pool.items[:limit]
+                return pool
+
     async def retrieve(
         self,
         query="",
@@ -205,8 +243,10 @@ class CatalogService:
         if query.strip() and search_type == "title":
             query_key = key(query)
             normalized.sort(
-                key=lambda title: query_key
-                not in {key(title.title), *(key(alias) for alias in title.alternative_titles)}
+                key=lambda title: (
+                    query_key
+                    not in {key(title.title), *(key(alias) for alias in title.alternative_titles)}
+                )
             )
         for title in normalized:
             self._remember(title)
@@ -254,3 +294,4 @@ class CatalogService:
         await asyncio.gather(self.mu.close(), self.md.close())
         await self._http.aclose()
         self._cache.clear()
+        self._editorial_cache.clear()

@@ -9,6 +9,7 @@ Cookie authentication (HttpOnly, SameSite=Lax), passwords hashed with scrypt or 
 - `GET /health` health/readiness summary.
 - `POST /auth/register`, `/auth/login`: `{email,password,display_name?}` → `{user:{id,email,display_name}}`; `POST /auth/logout`; `GET /auth/me` → same user shape.
 - `GET /catalog?query=&category=all|bl|manga|manhwa|manhua&hidden_gems=false&limit=24` → CatalogResult. Public, works before login.
+- Editorial browsing uses `GET /catalog?shelf=shoujo|bl|historical-romance|josei-romance|fantasy-adventure`. Shelf IDs select fixed provider-backed genre cohorts and popularity ordering; they cannot combine with a nonempty `query`, a non-`all` category or `hidden_gems=true` (422). Optional content controls remain effective. The API filters the bounded candidate pool before limiting visible results.
 - `GET /catalog/{id}` → Title. IDs opaque `mu:123`; URL encode IDs.
 - `GET /library` → `{items:[{title:Title,status,progress,rating,favorite,updated_at}]}`.
 - `PUT /library/{id}`: `{status:reading|completed|on_hold|dropped|wishlist,progress:0,rating:null|1..10,favorite:false}` → saved entry. `DELETE /library/{id}`.
@@ -36,6 +37,7 @@ DiscoveryResult: `message:string`, `items:Recommendation[]`, `warnings:string[]`
 ## Integration seam (AI agent owns)
 
 - `from app.catalog.service import CatalogService`; constructor no required arguments, reads env. Async `search(query="",category="all",hidden_gems=False,limit=24) -> CatalogResult`, `get(title_id:str) -> Title|None`, `close()`.
+- `CatalogService.editorial(shelf_id:str,limit=24) -> CatalogResult` is the fixed editorial-shelf seam. Invalid IDs raise `ValueError`; the API rejects them through its whitelist. Metadata retains original source attribution even when the presentation uses a compact linked provider credit.
 - `from app.ai.ranking import rank_titles`; pure `rank_titles(titles:list[Title], profile:TasteProfile, feedback:dict[str,str]|None=None, hidden_gems:bool=False, limit:int=24) -> list[Recommendation]`.
 - `from app.ai.workflow import DiscoveryEngine`; constructor `DiscoveryEngine(catalog:CatalogService)`; async `run(query:str,profile:TasteProfile,mode:str="conversation",thread_id:str|None=None,history:list[dict]|None=None) -> DiscoveryResult`; async `identify_image(image:bytes,mime_type:str,query:str,profile:TasteProfile) -> DiscoveryResult`.
 - `from app.observability import configure_observability, instrument_app`; optional hooks, lead owns. Catalog/AI may use standard OTEL spans/logging; never log raw prompts, uploaded bytes or secrets.

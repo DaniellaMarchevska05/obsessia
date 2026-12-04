@@ -74,6 +74,7 @@ class DiscoverInput(BaseModel):
 
 
 Category = Literal["all", "bl", "manga", "manhwa", "manhua"]
+Shelf = Literal["shoujo", "bl", "historical-romance", "josei-romance", "fantasy-adventure"]
 
 
 def allowed(title, profile, feedback=None):
@@ -401,13 +402,23 @@ def create_app(database_url=None, catalog=None, discovery=None):
         category: Category = "all",
         hidden_gems: bool = False,
         limit: int = Query(24, ge=1, le=100),
+        shelf: Shelf | None = None,
         allow_unknown: bool | None = None,
         allow_adult: bool | None = None,
     ):
+        if shelf is not None and (query != "" or category != "all" or hidden_gems):
+            raise HTTPException(422, "shelf cannot be combined with query, category, or hidden_gems")
         p = await profile(request, allow_unknown, allow_adult)
-        result = await app.state.catalog.search(query, category, hidden_gems, limit)
+        result = (
+            await app.state.catalog.editorial(shelf, limit=50)
+            if shelf is not None
+            else await app.state.catalog.search(query, category, hidden_gems, limit)
+        )
         suppression_warning(result, p)
         result.items = [t for t in result.items if allowed(t, p)]
+        if shelf is not None:
+            result.has_more = result.has_more or len(result.items) > limit
+            result.items = result.items[:limit]
         return result
 
     @app.get("/api/catalog/{id}")
