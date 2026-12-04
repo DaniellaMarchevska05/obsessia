@@ -89,7 +89,7 @@ export function LibraryPage({
         <section className="empty">
           <h2>Your first chapter starts here.</h2>
           <p>Open any title to add it to your reading list or wishlist.</p>
-          <button onClick={() => navigate("Explore")}>Explore stories ↗</button>
+          <button onClick={() => navigate("Explore")}>Explore stories</button>
         </section>
       )}
       {visible.map((e) => (

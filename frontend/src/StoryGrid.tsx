@@ -26,9 +26,7 @@ export function StoryGrid({
           <article key={title.id}>
             <button className="titlecard" onClick={() => onSelect(title)}>
               <Cover title={title} />
-              <small>
-                {title.kind} · {title.content_rating}
-              </small>
+              <small>{title.kind}</small>
               <h3>{title.title}</h3>
               <p>{title.genres.slice(0, 3).join(" / ")}</p>
             </button>

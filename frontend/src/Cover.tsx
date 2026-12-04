@@ -12,9 +12,8 @@ export function Cover({ title }: { title: Title }) {
           loading="lazy"
         />
       ) : (
-        <div className="booktype">
-          <span>OBSESSIA / {title.kind}</span>
-          <strong>{title.title}</strong>
+        <div className="cover-placeholder">
+          <span aria-hidden="true">▤</span>
           <span>Cover unavailable</span>
         </div>
       )}
