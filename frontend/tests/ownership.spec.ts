@@ -399,3 +399,95 @@ test("failed reading mutation retries its original payload inside the active mod
   expect(payloads[1]).toEqual(payloads[0]);
   expect(payloads[1].progress).toBe(7);
 });
+
+test("failed initial taste load retries that request and enables controls only after hydration", async ({
+  page,
+}) => {
+  await setup(page);
+  let reads = 0;
+  const delayed = gate();
+  await page.route("**/api/taste", async (r) => {
+    reads++;
+    if (reads === 1)
+      return r.fulfill({
+        status: 503,
+        json: { detail: "Preferences unavailable" },
+      });
+    await delayed.promise;
+    await r.fulfill({ json: taste });
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Content controls" }).click();
+  await expect(page.getByLabel("Include adult content")).toBeDisabled();
+  await page.getByRole("button", { name: "Retry preferences" }).click();
+  await expect.poll(() => reads).toBe(2);
+  await expect(page.getByLabel("Include adult content")).toBeDisabled();
+  delayed.release();
+  await expect(page.getByLabel("Include adult content")).toBeEnabled();
+  await expect(page.getByLabel("Include adult content")).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "Retry preferences" }),
+  ).toHaveCount(0);
+});
+test("failed logout retry is removed when account B logs in and cannot log B out", async ({
+  page,
+}) => {
+  await setup(page);
+  let logouts = 0;
+  await page.route("**/api/auth/logout", (r) => {
+    logouts++;
+    return r.fulfill({ status: 503, json: { detail: "Logout unavailable" } });
+  });
+  await page
+    .locator(".topbar")
+    .getByRole("button", { name: "Sign out" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Retry sign out" }),
+  ).toBeVisible();
+  await page
+    .locator(".topbar")
+    .getByRole("button", { name: "Sign in" })
+    .click();
+  await page.getByLabel("Email", { exact: true }).fill("b@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("test-password-123");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Sign in", exact: true })
+    .click();
+  await expect(page.locator(".account-name")).toHaveText("Reader B");
+  await expect(
+    page.getByRole("button", { name: "Retry sign out" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Logout unavailable", { exact: false }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "My library", exact: false }).click();
+  await expect(page.locator(".account-name")).toHaveText("Reader B");
+  expect(logouts).toBe(1);
+});
+test("logout failure can still be retried within its own session generation", async ({
+  page,
+}) => {
+  await setup(page);
+  let logouts = 0;
+  const delayed = gate();
+  await page.route("**/api/auth/logout", async (r) => {
+    logouts++;
+    if (logouts === 1)
+      return r.fulfill({ status: 503, json: { detail: "Logout unavailable" } });
+    await delayed.promise;
+    await r.fulfill({ json: { ok: true } });
+  });
+  await page
+    .locator(".topbar")
+    .getByRole("button", { name: "Sign out" })
+    .click();
+  await page.getByRole("button", { name: "Retry sign out" }).click();
+  await expect.poll(() => logouts).toBe(2);
+  delayed.release();
+  await expect(page.getByText("You are signed out.")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Retry sign out" }),
+  ).toHaveCount(0);
+});

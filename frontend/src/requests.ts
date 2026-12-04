@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, StaleRequest, sessionVersion } from "./api";
+import { api, StaleRequest, sessionVersion, subscribeSession } from "./api";
 export function useRequests() {
   const controller = useRef(new AbortController());
   useEffect(() => {
@@ -14,45 +14,71 @@ export function useRequests() {
 export function useOperation() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const retry = useRef<null | (() => Promise<void>)>(null);
+  const retry = useRef<{ owner: number; fn: () => Promise<void> } | null>(null);
   const alive = useRef(true),
-    pending = useRef(0),
+    pending = useRef(new Set<number>()),
     operation = useRef(0);
+  const reset = () => {
+    operation.current++;
+    retry.current = null;
+    pending.current.clear();
+    if (alive.current) {
+      setBusy(false);
+      setError("");
+    }
+  };
   useEffect(() => {
     alive.current = true;
+    const unsubscribe = subscribeSession(reset);
     return () => {
       alive.current = false;
-      operation.current++;
-      retry.current = null;
+      unsubscribe();
+      reset();
     };
   }, []);
   const run = async (fn: () => Promise<void>) => {
+    if (!alive.current) return;
     const id = ++operation.current,
       owner = sessionVersion();
-    retry.current = fn;
+    retry.current = { owner, fn };
     setError("");
-    pending.current++;
+    pending.current.add(id);
     setBusy(true);
     try {
       await fn();
-      if (alive.current && id === operation.current) retry.current = null;
+      if (
+        alive.current &&
+        owner === sessionVersion() &&
+        id === operation.current
+      )
+        retry.current = null;
     } catch (e) {
       if (
         alive.current &&
         owner === sessionVersion() &&
         id === operation.current &&
         !(e instanceof StaleRequest)
-      )
+      ) {
         setError(e instanceof Error ? e.message : "Request failed.");
+      }
     } finally {
-      pending.current--;
-      if (alive.current) setBusy(pending.current > 0);
+      pending.current.delete(id);
+      if (alive.current && owner === sessionVersion())
+        setBusy(pending.current.size > 0);
     }
   };
   return {
     busy,
     error,
     run,
-    retry: () => (retry.current ? run(retry.current) : Promise.resolve()),
+    retry: () => {
+      const task = retry.current;
+      // Validate before invoking the closure: it may perform a destructive mutation.
+      if (!alive.current || !task || task.owner !== sessionVersion()) {
+        reset();
+        return Promise.resolve();
+      }
+      return run(task.fn);
+    },
   };
 }

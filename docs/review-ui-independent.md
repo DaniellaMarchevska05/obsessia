@@ -1,5 +1,9 @@
 # Independent frontend review
 
+## Current decision — approved within reviewed scope
+
+**2026-12-04: All nine original findings and both subsequent P2 recovery findings passed independent browser reproductions after fixes. No unresolved blockers remain within this review's scope.** The final two recovery checks ran against frozen current files on Vite 5174. Historical findings below describe the earlier implementation, not outstanding issues. API responses were intercepted with synthetic fixtures; the lead owns the separate full real-API suite. No implementation files were changed by this reviewer.
+
 Reviewed 2026-12-04 against current frontend source, including the author's completed topbar sign-out, DNA-label and collection-color changes. Reviewer did not author frontend implementation. This report is the only file written during review; no fixes were applied.
 
 ## Release-blocking findings
@@ -120,3 +124,50 @@ The app renders `<dialog open aria-modal="true">`; it never calls `showModal()`.
 ## AI/catalog freeze status
 
 Implementation remained frozen during this review. Final owned test command passed **49 tests**, including timeout-memory retention; Ruff checks passed. The earlier full backend/evaluation run passed **73 tests, 1 skipped** (isolated PostgreSQL database unavailable), before the final additional owned regressions. Real MangaUpdates MCP graph and local Tesseract were exercised; paid models, production MangaDex MCP, search MCP and remote Qdrant remained unverified live. No new dependencies, commits or branch changes were made by this reviewer.
+
+## Independent re-review of the original nine findings — passed
+
+Repeated the original interaction paths in Chromium against current Vite 5174 with intercepted `/api/**` responses:
+
+- Delayed account A discovery completed after logout and account B login: neither A's private query nor answer returned.
+- Adult and unknown opt-outs in both click orders: writes serialized and the final payload/UI preserved both flags as false.
+- Delayed old-mode response could not restore its thread; a new mode started without that thread, and reselecting the active mode retained its current thread.
+- Browse and discovery retained separate candidates and query drafts across navigation.
+- Title editing stayed unavailable until library hydration completed; saved chapter 20 hydrated correctly and a subsequent chapter 7 edit remained intact.
+- Detail fetch used the encoded selected ID and fresh synopsis. Delayed A/B selections, mismatched IDs and restricted responses did not expose a stale or actionable invalid detail.
+- Discovery 401 cleared private/authenticated state and offered sign-in.
+- Failed discovery retried its POST; failed reading-save retry preserved the original chapter 7 payload.
+- Native modal blocked background pointer actions, kept Tab/Shift+Tab inside the dialog and restored trigger focus on Escape at 1440px and 390px.
+
+These checks closed the original nine findings. This pass identified the following two additional recovery findings, subsequently fixed and independently verified below.
+
+## Historical P2 recovery findings — both resolved
+
+### P2 — Failed initial preferences load offered a retry that did not refetch
+
+**Exact reproduction before the final fix:**
+
+1. Authenticate account A and return 503 `Taste temporarily unavailable` for the initial `GET /api/taste`.
+2. Open Content controls; both checkboxes are disabled because preferences have not hydrated.
+3. Click the displayed generic Retry button.
+
+**Observed before fix:** taste request count stayed at `1`, the error disappeared, and controls remained disabled. The retry incremented the page-fetch reload counter, while the taste effect depended only on the user. The profile could not recover through the offered action.
+
+**Final independent replay — passed:** the dedicated Retry preferences action issued a second `GET /api/taste`. That response was deliberately held; controls remained disabled until it completed. Returning the stored profile enabled the controls, restored unknown=`true` and adult=`false`, and removed the error. Captured result: `tasteCalls: 2, enabled: true, savedUnknown: true, savedAdult: false`. Source inspection confirms the taste effect now depends on its own reload counter and keeps a separate error state.
+
+### P2 — Failed logout retry survived account switch and could log out the new session
+
+**Exact reproduction before the final fix:**
+
+1. Authenticate account A; click Sign out and return 503 `Logout unavailable` from `POST /api/auth/logout`.
+2. Local auth clears and Retry sign out appears.
+3. Sign in as account B successfully.
+4. Click the still-visible Retry sign out from A's failed operation.
+
+**Observed before fix:** a second logout request was issued under the current session while the UI still showed Reader B. Captured result: `retriesAfterBLogin: 1, logoutCalls: 2, accountLabel: "Reader B"`. The intercepted browser request demonstrated the stale operation; no real user session was logged out during review. The stored retry closure had no original-session check before invocation, and its error/retry state survived the account change.
+
+**Final independent replay — passed:** after A's failed logout and B's successful login, the old retry and error were absent and the logout request count stayed at `1`. B's own Sign out was enabled; invoking it issued the second logout request and cleared the account label, restoring Sign in. Captured result: `oldRetryAfterBLogin: 0, logoutCallsBeforeOwnBLogout: 1, logoutCallsAfterOwnBLogout: 2, accountLabelCount: 0`. Source inspection confirms retry ownership is checked before invoking the closure, and session invalidation resets operation error, retry and pending/busy state.
+
+### Final verification limits
+
+The final pass replayed only these two accepted recovery findings, as requested. Both independent browser probes passed against frozen current files. No frontend tests, application code, backend services or user data were modified. The author's reported mock-suite totals and the lead's real-API suite are separate evidence and are not represented here as reviewer-run tests.

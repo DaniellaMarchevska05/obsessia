@@ -44,6 +44,8 @@ function App() {
     [taste, setTaste] = useState<Taste>(defaultTaste),
     [controls, setControls] = useState(false),
     [tasteReady, setTasteReady] = useState(false),
+    [tasteError, setTasteError] = useState(""),
+    [tasteReload, setTasteReload] = useState(0),
     [warnings, setWarnings] = useState<string[]>([]),
     [selected, setSelected] = useState<Title | null>(null),
     [entries, setEntries] = useState<Entry[]>([]),
@@ -79,8 +81,10 @@ function App() {
   useEffect(() => {
     let active = true;
     setTasteReady(false);
+    setTasteError("");
+    const controller = new AbortController();
     if (user)
-      api<Taste>("/taste")
+      api<Taste>("/taste", "GET", undefined, controller.signal)
         .then((value) => {
           if (active) {
             setTaste(value);
@@ -88,7 +92,10 @@ function App() {
           }
         })
         .catch((e) => {
-          if (active) fail(e);
+          if (active && !(e instanceof StaleRequest))
+            setTasteError(
+              e instanceof Error ? e.message : "Could not load preferences.",
+            );
         });
     else {
       setTaste(defaultTaste);
@@ -96,8 +103,9 @@ function App() {
     }
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [user]);
+  }, [user, tasteReload]);
   useEffect(() => {
     let active = true;
     setError("");
@@ -296,6 +304,14 @@ function App() {
                       : "A portrait drawn from your reading, never a guess about you."}
           </p>
         </div>
+        {tasteError && (
+          <p role="alert" className="message error">
+            {tasteError}{" "}
+            <button onClick={() => setTasteReload((value) => value + 1)}>
+              Retry preferences
+            </button>
+          </p>
+        )}
         {mutationError && (
           <p role="alert" className="message error">
             {mutationError}{" "}
@@ -490,7 +506,14 @@ function App() {
                 cards={cards}
               />
             )}
-            {page === "Your taste" && (
+            {page === "Your taste" && !tasteReady && (
+              <p role="status">
+                {tasteError
+                  ? "Preferences are unavailable. Retry before editing."
+                  : "Loading your preferences…"}
+              </p>
+            )}
+            {page === "Your taste" && tasteReady && (
               <TastePage
                 taste={taste}
                 setTaste={setTaste}

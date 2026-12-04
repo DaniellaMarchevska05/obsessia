@@ -61,10 +61,18 @@ export class StaleRequest extends Error {}
 let generation = 0;
 export const sessionVersion = () => generation;
 const pending = new Set<AbortController>();
+const sessionListeners = new Set<() => void>();
+export function subscribeSession(listener: () => void) {
+  sessionListeners.add(listener);
+  return () => {
+    sessionListeners.delete(listener);
+  };
+}
 export function invalidateSession() {
   generation++;
   for (const controller of pending) controller.abort();
   pending.clear();
+  for (const listener of sessionListeners) listener();
 }
 async function request<T = any>(
   path: string,
