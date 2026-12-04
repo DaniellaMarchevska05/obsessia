@@ -1,0 +1,242 @@
+"""Bounded attributed retrieval through independent MCP servers."""
+
+import asyncio
+import re
+import time
+from collections import OrderedDict
+from uuid import UUID
+
+import httpx
+from app.domain import CatalogResult, Title
+from app.observability import operation
+
+from .mcp_client import MCPConfig, MCPConnection, ProviderUnavailable, structured
+from .normalize import deduplicate, from_mangadex, from_mu, key
+
+UNKNOWN_WARNING = (
+    "MangaUpdates does not provide authoritative content ratings. Unclassified titles are "
+    "hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. "
+    "BL is independent of adult-content controls."
+)
+
+
+def category_matches(title: Title, category: str) -> bool:
+    if category == "all":
+        return True
+    if category == "bl":
+        return bool(
+            {key(t) for t in title.genres + title.tropes}
+            & {"yaoi", "shounen ai", "boys love", "boy s love", "bl"}
+        )
+    return key(title.kind) == category
+
+
+class CatalogService:
+    def __init__(self):
+        self.mu = MCPConnection(MCPConfig.from_env("MU", autodetect=True), "MangaUpdates")
+        self.md = MCPConnection(MCPConfig.from_env("MD"), "MangaDex")
+        self._http = httpx.AsyncClient(
+            timeout=12,
+            follow_redirects=False,
+            headers={"User-Agent": "Obsessia/0.1 (catalog metadata; no chapter downloads)"},
+        )
+        self._cache: OrderedDict[str, tuple[float, Title]] = OrderedDict()
+        self._slots = asyncio.Semaphore(3)
+        self._md_lock = asyncio.Lock()
+        self._md_last = 0.0
+
+    def capabilities(self) -> dict:
+        return {
+            "catalog": self.mu.config.configured or self.md.config.configured,
+            "mangaupdates": self.mu.config.configured,
+            "mangadex": self.md.config.configured,
+            "catalog_status": "configured_not_health_checked"
+            if self.mu.config.configured or self.md.config.configured
+            else "unavailable",
+            "content_ratings": "MangaUpdates unknown unless explicit genre evidence; MangaDex upstream classification",
+        }
+
+    def _remember(self, title: Title):
+        self._cache[title.id] = (time.monotonic() + 300, title.model_copy(deep=True))
+        self._cache.move_to_end(title.id)
+        while len(self._cache) > 256:
+            self._cache.popitem(last=False)
+
+    async def _mu_search(self, query, category, hidden_gems, limit, search_type, filters):
+        genres = [["Yaoi"], ["Shounen Ai"]] if category == "bl" else [[]]
+        items, warnings = [], []
+        has_more = False
+        for selected in genres:
+            page = 1
+            # At most two pages per branch, including empty locally filtered pages.
+            for _ in range(2):
+                request = {
+                    "search": query[:400],
+                    "search_type": search_type,
+                    "genres": list(dict.fromkeys(selected + filters.get("genres", [])))[:20],
+                    "categories": filters.get("categories", [])[:20],
+                    "per_page": 25,
+                    "page": page,
+                }
+                if category in {"manga", "manhwa", "manhua"}:
+                    request["publication_types"] = [category.capitalize()]
+                if hidden_gems:
+                    request.update(max_rating_votes=100, order_by="title")
+                result = structured(await self.mu.call("discover_series", {"request": request}))
+                if not isinstance(result.get("results"), list):
+                    raise ProviderUnavailable("MangaUpdates returned an unsupported schema.")
+                for hit in result["results"]:
+                    try:
+                        title = from_mu(hit["record"])
+                        if category_matches(title, category):
+                            items.append(title)
+                    except (KeyError, ValueError, TypeError):
+                        warnings.append("Skipped an invalid MangaUpdates record.")
+                if result.get("warnings"):
+                    warnings.append("MangaUpdates reports a partial or limited response.")
+                next_page = result.get("next_page")
+                has_more = has_more or bool(next_page)
+                if not isinstance(next_page, int) or next_page <= page or len(items) >= limit:
+                    break
+                page = next_page
+        if has_more:
+            warnings.append("Catalog retrieval is bounded; additional provider pages may exist.")
+        return CatalogResult(
+            items=items, warnings=warnings, sources=["MangaUpdates"], has_more=has_more
+        )
+
+    async def _md_get(self, sid: str) -> Title | None:
+        sid = str(UUID(sid))
+        # MCP implementation exposes lossy text and has a broken get_manga adapter.
+        # Reuse its candidate discovery, then independently verify official metadata.
+        async with self._md_lock:
+            delay = 0.25 - (time.monotonic() - self._md_last)
+            if delay > 0:
+                await asyncio.sleep(delay)
+            self._md_last = time.monotonic()
+            response = await self._http.get(
+                f"https://api.mangadex.org/manga/{sid}", params={"includes[]": "cover_art"}
+            )
+        if response.status_code == 404:
+            return None
+        response.raise_for_status()
+        data = response.json()
+        if data.get("result") != "ok" or not isinstance(data.get("data"), dict):
+            raise ProviderUnavailable("MangaDex metadata unavailable.")
+        title = from_mangadex(data["data"])
+        if title.id != f"md:{sid}":
+            raise ProviderUnavailable("MangaDex identity verification failed.")
+        return title
+
+    async def _md_search(self, query, category, limit):
+        if not query:
+            return CatalogResult(
+                warnings=["MangaDex MCP requires a title query; browse is unavailable."]
+            )
+        response = await self.md.call(
+            "search_manga", {"title": query[:400], "limit": min(limit, 15)}
+        )
+        text = "\n".join(b.text for b in response.content if b.type == "text")
+        ids = list(
+            dict.fromkeys(
+                re.findall(r"\[([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})\]", text)
+            )
+        )[:8]
+        if not ids and not text.startswith("No manga found"):
+            raise ProviderUnavailable("MangaDex MCP returned an unsupported or error response.")
+        results = await asyncio.gather(*(self._md_get(sid) for sid in ids), return_exceptions=True)
+        return CatalogResult(
+            items=[r for r in results if isinstance(r, Title) and category_matches(r, category)],
+            warnings=["Some MangaDex candidates could not be verified."]
+            if any(isinstance(r, Exception) for r in results)
+            else [],
+            sources=["MangaDex"],
+            has_more=len(ids) >= 8,
+        )
+
+    async def search(self, query="", category="all", hidden_gems=False, limit=24) -> CatalogResult:
+        return await self.retrieve(query, category, hidden_gems, limit)
+
+    async def retrieve(
+        self,
+        query="",
+        category="all",
+        hidden_gems=False,
+        limit=24,
+        search_type="title",
+        filters: dict | None = None,
+    ) -> CatalogResult:
+        if category not in {"all", "bl", "manga", "manhwa", "manhua"}:
+            raise ValueError("Unsupported catalog category")
+        limit = max(1, min(int(limit), 50))
+        tasks = []
+        if self.mu.config.configured:
+            tasks.append(
+                self._mu_search(query, category, hidden_gems, limit, search_type, filters or {})
+            )
+        if self.md.config.configured and search_type == "title":
+            tasks.append(self._md_search(query, category, limit))
+        if not tasks:
+            return CatalogResult(
+                warnings=["Catalog unavailable: configure a MangaUpdates MCP server."]
+            )
+        with operation("catalog.search", kind="tool"):
+            async with self._slots:
+                results = await asyncio.gather(*tasks, return_exceptions=True)
+        items, warnings, sources = [], [], []
+        has_more = False
+        for result in results:
+            if isinstance(result, BaseException):
+                warnings.append("A catalog provider is unavailable; results may be incomplete.")
+            else:
+                items.extend(result.items)
+                warnings.extend(result.warnings)
+                sources.extend(result.sources)
+                has_more = has_more or result.has_more
+        normalized = deduplicate(items)
+        for title in normalized:
+            self._remember(title)
+        if any(t.content_rating == "unknown" for t in normalized):
+            warnings.append(UNKNOWN_WARNING)
+        if hidden_gems:
+            warnings.append(
+                "Hidden gems use observed low vote counts, not a claim about quality or obscurity."
+            )
+        return CatalogResult(
+            items=normalized[:limit],
+            warnings=list(dict.fromkeys(warnings)),
+            sources=list(dict.fromkeys(sources)),
+            has_more=has_more or len(normalized) > limit,
+        )
+
+    async def verify(self, title_id: str) -> Title | None:
+        return await self.get(title_id, refresh=True)
+
+    async def get(self, title_id: str, *, refresh: bool = False) -> Title | None:
+        cached = self._cache.get(title_id)
+        if not refresh and cached and cached[0] > time.monotonic():
+            self._cache.move_to_end(title_id)
+            return cached[1].model_copy(deep=True)
+        with operation("catalog.get", kind="tool"):
+            if re.fullmatch(r"mu:[1-9]\d{0,19}", title_id):
+                data = structured(
+                    await self.mu.call("get_series", {"series_id": int(title_id[3:])})
+                )
+                title = from_mu(data["record"])
+                if title.id != title_id:
+                    raise ProviderUnavailable("MangaUpdates identity verification failed.")
+            elif title_id.startswith("md:") and self.md.config.configured:
+                try:
+                    title = await self._md_get(title_id[3:])
+                except ValueError:
+                    return None
+            else:
+                return None
+        if title:
+            self._remember(title)
+        return title
+
+    async def close(self):
+        await asyncio.gather(self.mu.close(), self.md.close())
+        await self._http.aclose()
+        self._cache.clear()

@@ -15,6 +15,12 @@ dist/
 *.db-wal
 playwright-report/
 test-results/
+*.tsbuildinfo
+.deepeval/
+.deepeval-cache.json
+.playwright-mcp/
+obsessia-*.png
+coverage.xml
 .DS_Store
 .runtime/
 .taste-skill/

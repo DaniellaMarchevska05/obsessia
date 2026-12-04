@@ -1,0 +1,55 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "obsessia"
+version = "0.1.0"
+description = "Grounded, personal manga, manhwa and manhua discovery"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.135,<1",
+  "uvicorn[standard]>=0.34,<1",
+  "sqlalchemy[asyncio]>=2.0,<3",
+  "aiosqlite>=0.21,<1",
+  "asyncpg>=0.30,<1",
+  "pydantic-settings>=2.8,<3",
+  "httpx>=0.28,<1",
+  "mcp>=1.30,<2",
+  "langgraph>=1.0,<2",
+  "python-multipart>=0.0.22,<1",
+  "argon2-cffi>=25.1,<26",
+  "tenacity>=9,<10",
+  "qdrant-client>=1.14,<2",
+  "opentelemetry-api>=1.30,<2",
+  "opentelemetry-sdk>=1.30,<2",
+  "opentelemetry-exporter-otlp-proto-http>=1.30,<2",
+  "opentelemetry-instrumentation-fastapi>=0.60b0,<1",
+  "langfuse>=3,<5",
+  "pillow>=12,<13",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8,<10", "pytest-asyncio>=1,<2", "pytest-cov>=6,<8",
+  "respx>=0.22,<1", "ruff>=0.14,<1",
+]
+evaluation = ["deepeval>=4.3,<5"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["backend/app"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["backend/tests", "evaluation/tests"]
+pythonpath = ["backend", "."]
+markers = ["live: opt-in external catalog/AI calls", "postgres: requires a test PostgreSQL database"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "ASYNC"]

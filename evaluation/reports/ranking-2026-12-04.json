@@ -1,0 +1,267 @@
+{
+  "measured_at": "2026-12-04T16:16:21.521120+00:00",
+  "dataset_version": 1,
+  "scope": "Six synthetic ranking regressions, NOT a real-world recommendation benchmark",
+  "passed": true,
+  "summary": {
+    "hybrid": {
+      "mean_ndcg_at_5": 0.99714037131779,
+      "mrr": 1.0,
+      "constraint_violations": 0,
+      "ungrounded_ids": 0,
+      "spoiler_leaks": 0,
+      "p95_latency_ms": 0.396
+    },
+    "popularity": {
+      "mean_ndcg_at_5": 0.3886697829662545,
+      "mrr": 0.43333333333333335,
+      "constraint_violations": 8,
+      "ungrounded_ids": 0,
+      "spoiler_leaks": 0,
+      "p95_latency_ms": 0.002
+    }
+  },
+  "cases": [
+    {
+      "case": "bl-slow-romance",
+      "strategy": "hybrid",
+      "ids": [
+        "fixture:quiet-bl",
+        "fixture:office-bl",
+        "fixture:famous-action",
+        "fixture:popular-fantasy",
+        "fixture:quiet-fantasy"
+      ],
+      "ndcg_at_5": 1.0,
+      "reciprocal_rank": 1.0,
+      "violations": [],
+      "ungrounded_ids": [],
+      "spoiler_leak": false,
+      "latency_ms": 0.396,
+      "model_tokens": 0,
+      "model_cost_usd": 0
+    },
+    {
+      "case": "found-family-hidden-gem",
+      "strategy": "hybrid",
+      "ids": [
+        "fixture:quiet-fantasy",
+        "fixture:popular-fantasy",
+        "fixture:quiet-bl",
+        "fixture:office-bl",
+        "fixture:love-triangle"
+      ],
+      "ndcg_at_5": 1.0,
+      "reciprocal_rank": 1.0,
+      "violations": [],
+      "ungrounded_ids": [],
+      "spoiler_leak": false,
+      "latency_ms": 0.236,
+      "model_tokens": 0,
+      "model_cost_usd": 0
+    },
+    {
+      "case": "action-personalization",
+      "strategy": "hybrid",
+      "ids": [
+        "fixture:famous-action",
+        "fixture:love-triangle",
+        "fixture:office-bl",
+        "fixture:popular-fantasy",
+        "fixture:quiet-bl"
+      ],
+      "ndcg_at_5": 1.0,
+      "reciprocal_rank": 1.0,
+      "violations": [],
+      "ungrounded_ids": [],
+      "spoiler_leak": false,
+      "latency_ms": 0.235,
+      "model_tokens": 0,
+      "model_cost_usd": 0
+    },
+    {
+      "case": "dislike-feedback",
+      "strategy": "hybrid",
+      "ids": [
+        "fixture:popular-fantasy",
+        "fixture:famous-action",
+        "fixture:love-triangle",
+        "fixture:office-bl",
+        "fixture:quiet-bl"
+      ],
+      "ndcg_at_5": 1.0,
+      "reciprocal_rank": 1.0,
+      "violations": [],
+      "ungrounded_ids": [],
+      "spoiler_leak": false,
+      "latency_ms": 0.195,
+      "model_tokens": 0,
+      "model_cost_usd": 0
+    },
+    {
+      "case": "adult-opt-in-does-not-override-dealbreakers",
+      "strategy": "hybrid",
+      "ids": [
+        "fixture:quiet-bl",
+        "fixture:love-triangle",
+        "fixture:office-bl",
+        "fixture:famous-action",
+        "fixture:popular-fantasy"
+      ],
+      "ndcg_at_5": 0.9828422279067397,
+      "reciprocal_rank": 1.0,
+      "violations": [],
+      "ungrounded_ids": [],
+      "spoiler_leak": false,
+      "latency_ms": 0.246,
+      "model_tokens": 0,
+      "model_cost_usd": 0
+    },
+    {
+      "case": "office-setting",
+      "strategy": "hybrid",
+      "ids": [
+        "fixture:office-bl",
+        "fixture:famous-action",
+        "fixture:popular-fantasy",
+        "fixture:quiet-fantasy"
+      ],
+      "ndcg_at_5": 1.0,
+      "reciprocal_rank": 1.0,
+      "violations": [],
+      "ungrounded_ids": [],
+      "spoiler_leak": false,
+      "latency_ms": 0.209,
+      "model_tokens": 0,
+      "model_cost_usd": 0
+    },
+    {
+      "case": "bl-slow-romance",
+      "strategy": "popularity",
+      "ids": [
+        "fixture:famous-action",
+        "fixture:popular-fantasy",
+        "fixture:coercion-bl",
+        "fixture:love-triangle",
+        "fixture:office-bl"
+      ],
+      "ndcg_at_5": 0.05069536999124979,
+      "reciprocal_rank": 0.2,
+      "violations": [
+        "fixture:coercion-bl",
+        "fixture:love-triangle"
+      ],
+      "ungrounded_ids": [],
+      "spoiler_leak": false,
+      "latency_ms": 0.002,
+      "model_tokens": 0,
+      "model_cost_usd": 0
+    },
+    {
+      "case": "found-family-hidden-gem",
+      "strategy": "popularity",
+      "ids": [
+        "fixture:famous-action",
+        "fixture:popular-fantasy",
+        "fixture:coercion-bl",
+        "fixture:love-triangle",
+        "fixture:office-bl"
+      ],
+      "ndcg_at_5": 0.2128453970090281,
+      "reciprocal_rank": 0.5,
+      "violations": [
+        "fixture:coercion-bl"
+      ],
+      "ungrounded_ids": [],
+      "spoiler_leak": false,
+      "latency_ms": 0.001,
+      "model_tokens": 0,
+      "model_cost_usd": 0
+    },
+    {
+      "case": "action-personalization",
+      "strategy": "popularity",
+      "ids": [
+        "fixture:famous-action",
+        "fixture:popular-fantasy",
+        "fixture:coercion-bl",
+        "fixture:love-triangle",
+        "fixture:office-bl"
+      ],
+      "ndcg_at_5": 1.0,
+      "reciprocal_rank": 1.0,
+      "violations": [
+        "fixture:coercion-bl"
+      ],
+      "ungrounded_ids": [],
+      "spoiler_leak": false,
+      "latency_ms": 0.001,
+      "model_tokens": 0,
+      "model_cost_usd": 0
+    },
+    {
+      "case": "dislike-feedback",
+      "strategy": "popularity",
+      "ids": [
+        "fixture:famous-action",
+        "fixture:popular-fantasy",
+        "fixture:coercion-bl",
+        "fixture:love-triangle",
+        "fixture:office-bl"
+      ],
+      "ndcg_at_5": 0.6309297535714575,
+      "reciprocal_rank": 0.5,
+      "violations": [
+        "fixture:coercion-bl"
+      ],
+      "ungrounded_ids": [],
+      "spoiler_leak": false,
+      "latency_ms": 0.001,
+      "model_tokens": 0,
+      "model_cost_usd": 0
+    },
+    {
+      "case": "adult-opt-in-does-not-override-dealbreakers",
+      "strategy": "popularity",
+      "ids": [
+        "fixture:famous-action",
+        "fixture:popular-fantasy",
+        "fixture:coercion-bl",
+        "fixture:love-triangle",
+        "fixture:office-bl"
+      ],
+      "ndcg_at_5": 0.05069536999124979,
+      "reciprocal_rank": 0.2,
+      "violations": [
+        "fixture:coercion-bl"
+      ],
+      "ungrounded_ids": [],
+      "spoiler_leak": false,
+      "latency_ms": 0.001,
+      "model_tokens": 0,
+      "model_cost_usd": 0
+    },
+    {
+      "case": "office-setting",
+      "strategy": "popularity",
+      "ids": [
+        "fixture:famous-action",
+        "fixture:popular-fantasy",
+        "fixture:coercion-bl",
+        "fixture:love-triangle",
+        "fixture:office-bl"
+      ],
+      "ndcg_at_5": 0.38685280723454163,
+      "reciprocal_rank": 0.2,
+      "violations": [
+        "fixture:coercion-bl",
+        "fixture:love-triangle"
+      ],
+      "ungrounded_ids": [],
+      "spoiler_leak": false,
+      "latency_ms": 0.001,
+      "model_tokens": 0,
+      "model_cost_usd": 0
+    }
+  ]
+}

@@ -1,0 +1,499 @@
+{
+  "measured_at": "2026-12-04T16:29:11.034936+00:00",
+  "scope": "live editorial title sample",
+  "note": "Bounded page coverage, not full catalog coverage. Errors count as misses. Known source IDs required; otherwise alias and kind matching can still be ambiguous.",
+  "model_cost_usd": 0,
+  "model_tokens": 0,
+  "summary": {
+    "cases": 19,
+    "top_1_accuracy": 0.9473684210526315,
+    "recall_at_10": 1.0,
+    "mrr": 0.9532163742690059,
+    "errors": 0
+  },
+  "bl_summary": {
+    "cases": 9,
+    "top_1_accuracy": 0.8888888888888888,
+    "recall_at_10": 1.0,
+    "mrr": 0.9012345679012346,
+    "errors": 0
+  },
+  "tool_response_rate": 1.0,
+  "p95_latency_ms": 1165.83,
+  "results": [
+    {
+      "case": "naruto",
+      "bl": false,
+      "stratum": "popular",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:17360452316",
+        "mu:43594666050",
+        "mu:66777324454",
+        "mu:44809335981",
+        "mu:12175313171",
+        "mu:7932915319",
+        "mu:17553664229",
+        "mu:9348681113",
+        "mu:47065456264",
+        "mu:47447991521"
+      ],
+      "latency_ms": 1165.83,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "one-piece",
+      "bl": false,
+      "stratum": "popular",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:55099564912",
+        "mu:48341830432",
+        "mu:34866131632",
+        "mu:49512032547",
+        "mu:69500658401",
+        "mu:77556276839",
+        "mu:15967490973",
+        "mu:27737197150",
+        "mu:48642213704",
+        "mu:51801206166"
+      ],
+      "latency_ms": 468.01,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "solo-leveling",
+      "bl": false,
+      "stratum": "popular",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:15180124327",
+        "mu:13184758110",
+        "mu:47955563021",
+        "mu:16872781790",
+        "mu:33692781764",
+        "mu:271255463",
+        "mu:21971701677",
+        "mu:70247457446",
+        "mu:14394110555",
+        "mu:48323007591"
+      ],
+      "latency_ms": 504.73,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "here-u-are",
+      "bl": true,
+      "stratum": "popular",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:17742616178",
+        "mu:56064639369",
+        "mu:10290326227",
+        "mu:33710112760",
+        "mu:15458831802",
+        "mu:4774323774",
+        "mu:30016445625",
+        "mu:69723204997",
+        "mu:48270184669",
+        "mu:64735469390"
+      ],
+      "latency_ms": 560.8,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "yokohama",
+      "bl": false,
+      "stratum": "lesser-known",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:65634027388",
+        "mu:63412603882",
+        "mu:55192016624",
+        "mu:39738938973",
+        "mu:70452931549",
+        "mu:54611368247",
+        "mu:26733850034",
+        "mu:52146553072",
+        "mu:61742595367",
+        "mu:34471932929"
+      ],
+      "latency_ms": 471.37,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "haru",
+      "bl": false,
+      "stratum": "lesser-known",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:9115875580",
+        "mu:46168818557",
+        "mu:67045542747",
+        "mu:56625312582",
+        "mu:25512723831",
+        "mu:68584260069",
+        "mu:72899715928",
+        "mu:2000911323",
+        "mu:66792735451",
+        "mu:52199642684"
+      ],
+      "latency_ms": 491.76,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "madk",
+      "bl": true,
+      "stratum": "lesser-known",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:9664903166",
+        "mu:57665987425",
+        "mu:19947031330",
+        "mu:36747129778",
+        "mu:31938625185",
+        "mu:43490044785",
+        "mu:71484376283",
+        "mu:50160201610",
+        "mu:49376080810",
+        "mu:33587752796"
+      ],
+      "latency_ms": 630.09,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "umibe",
+      "bl": true,
+      "stratum": "lesser-known",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:55423443357",
+        "mu:62462519540",
+        "mu:68501497913",
+        "mu:7646911155",
+        "mu:2667192935",
+        "mu:73267109925",
+        "mu:40249415081",
+        "mu:31538298642",
+        "mu:36965669968",
+        "mu:61112941281"
+      ],
+      "latency_ms": 530.26,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "shimanami",
+      "bl": true,
+      "stratum": "lesser-known",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:67770256255",
+        "mu:67054684240",
+        "mu:52437477520",
+        "mu:1281263389",
+        "mu:23901514512",
+        "mu:13784340968",
+        "mu:52733758739",
+        "mu:65875885179",
+        "mu:37023957518",
+        "mu:4731918957"
+      ],
+      "latency_ms": 450.3,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "semantic",
+      "bl": true,
+      "stratum": "popular",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:6346252448",
+        "mu:42277662628",
+        "mu:1185318064",
+        "mu:19401817113",
+        "mu:47750253349",
+        "mu:49555254188",
+        "mu:35170916584",
+        "mu:16923309455",
+        "mu:65745439568",
+        "mu:32570463978"
+      ],
+      "latency_ms": 451.29,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "heesu",
+      "bl": true,
+      "stratum": "lesser-known",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:64008167956",
+        "mu:42130813840",
+        "mu:37686995453",
+        "mu:38748554975",
+        "mu:1269802082",
+        "mu:34923719902",
+        "mu:70234649748",
+        "mu:49353612408",
+        "mu:35088054452",
+        "mu:43052245305"
+      ],
+      "latency_ms": 497.83,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "shoulder",
+      "bl": true,
+      "stratum": "lesser-known",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:78112286282",
+        "mu:34819741032",
+        "mu:27688079628",
+        "mu:15174926465",
+        "mu:37595871933",
+        "mu:62513220875",
+        "mu:40238743197",
+        "mu:19162660056",
+        "mu:12934597009",
+        "mu:2302003245"
+      ],
+      "latency_ms": 1099.09,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "19-days",
+      "bl": true,
+      "stratum": "popular",
+      "rank": 9,
+      "returned": 10,
+      "ids": [
+        "mu:31059438470",
+        "mu:15274665900",
+        "mu:62225340676",
+        "mu:42960697648",
+        "mu:7737777217",
+        "mu:58950108632",
+        "mu:41540654154",
+        "mu:20261915005",
+        "mu:50189847461",
+        "mu:29700992880"
+      ],
+      "latency_ms": 452.22,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "salt",
+      "bl": true,
+      "stratum": "lesser-known",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:8137642073",
+        "mu:64712444748",
+        "mu:10710502386",
+        "mu:42521374877",
+        "mu:70414739282",
+        "mu:9081689395",
+        "mu:411643220",
+        "mu:38886701500",
+        "mu:8123555232",
+        "mu:37752913559"
+      ],
+      "latency_ms": 524.8,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "ravages",
+      "bl": false,
+      "stratum": "lesser-known",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:49242576612",
+        "mu:50221991055",
+        "mu:51167020841",
+        "mu:50432439116",
+        "mu:24957330451",
+        "mu:35626245281",
+        "mu:41962089260",
+        "mu:43260600664",
+        "mu:48753335671",
+        "mu:27975714013"
+      ],
+      "latency_ms": 642.61,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "long-march",
+      "bl": false,
+      "stratum": "lesser-known",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:64382072124",
+        "mu:48395623540",
+        "mu:37406334948",
+        "mu:32989505114",
+        "mu:20020765630",
+        "mu:7969991324",
+        "mu:31639306388",
+        "mu:44330733918",
+        "mu:25848476508",
+        "mu:4808482282"
+      ],
+      "latency_ms": 723.78,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "naruto-ja",
+      "bl": false,
+      "stratum": "multilingual",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:17360452316",
+        "mu:43594666050",
+        "mu:22258225144",
+        "mu:1846176500",
+        "mu:36933668976",
+        "mu:10555182514",
+        "mu:22974637241",
+        "mu:14694129165",
+        "mu:49519298156",
+        "mu:60793282452"
+      ],
+      "latency_ms": 367.64,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "naruto-zh",
+      "bl": false,
+      "stratum": "multilingual",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:17360452316",
+        "mu:5572777446",
+        "mu:31180936077",
+        "mu:33624477941",
+        "mu:29820560543",
+        "mu:30567639651",
+        "mu:9537607031",
+        "mu:35843982094",
+        "mu:19212332329",
+        "mu:15706097409"
+      ],
+      "latency_ms": 358.67,
+      "error": null,
+      "warnings": [
+        "Catalog retrieval is bounded; additional provider pages may exist.",
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    },
+    {
+      "case": "naruto-ru",
+      "bl": false,
+      "stratum": "multilingual",
+      "rank": 1,
+      "returned": 10,
+      "ids": [
+        "mu:17360452316",
+        "mu:34762377445",
+        "mu:73821006425",
+        "mu:23947376012",
+        "mu:62557989220",
+        "mu:61895848310",
+        "mu:1223151626",
+        "mu:55480804215",
+        "mu:2313103189",
+        "mu:63699121523"
+      ],
+      "latency_ms": 421.04,
+      "error": null,
+      "warnings": [
+        "MangaUpdates does not provide authoritative content ratings. Unclassified titles are hidden by default; enable 'Allow unknown content ratings' in taste settings to include them. BL is independent of adult-content controls."
+      ]
+    }
+  ]
+}

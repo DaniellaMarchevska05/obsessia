@@ -1,0 +1,49 @@
+# MVP contract
+
+React/TypeScript Vite frontend in `frontend/`; FastAPI in `backend/app/`; Python 3.12, uv. PostgreSQL via async SQLAlchemy with SQLite fallback for zero-service local development. The normal app uses the real local MangaUpdates MCP provider; provider outages render honest empty/error states. No fictional seeded catalog.
+
+## HTTP API (prefix `/api`)
+
+Cookie authentication (HttpOnly, SameSite=Lax), passwords hashed with scrypt or Argon2. Frontend fetch uses credentials include. Registration opens a real account without an email sender. CORS only configured origins, credentialed requests. JSON errors have `detail`.
+
+- `GET /health` health/readiness summary.
+- `POST /auth/register`, `/auth/login`: `{email,password,display_name?}` → `{user:{id,email,display_name}}`; `POST /auth/logout`; `GET /auth/me` → same user shape.
+- `GET /catalog?query=&category=all|bl|manga|manhwa|manhua&hidden_gems=false&limit=24` → CatalogResult. Public, works before login.
+- `GET /catalog/{id}` → Title. IDs opaque `mu:123`; URL encode IDs.
+- `GET /library` → `{items:[{title:Title,status,progress,rating,favorite,updated_at}]}`.
+- `PUT /library/{id}`: `{status:reading|completed|on_hold|dropped|wishlist,progress:0,rating:null|1..10,favorite:false}` → saved entry. `DELETE /library/{id}`.
+- `GET /collections` → `{items:[{id,name,description,color,title_ids:[],titles:Title[]}]}`; `POST /collections` accepts `{name,description?,color?}`; `PATCH /collections/{id}` same fields; `PUT /collections/{id}/titles/{title_id}`; DELETE same and collection.
+- `GET /taste`, `PUT /taste` → TasteProfile (below). Save all fields.
+- `GET /recommendations?hidden_gems=false&category=all&limit=24` → `{items:Recommendation[],warnings:[],strategy:string}`. Public default taste; personalized when authenticated. Filter content/dislikes BEFORE ranking. Scores clearly labeled ranking signals, never percentages or calibrated enjoyment probabilities.
+- `POST /feedback`: `{title_id,signal:like|dislike|not_interested}` → `{ok:true}`.
+- `POST /discover`: `{query:string,mode:conversation|title_finder,thread_id?:string}` → DiscoveryResult. Auth required; persist conversation transcript and bounded thread state in DB.
+- `POST /identify-image`: multipart `image` plus optional `query` → DiscoveryResult. Validate bytes/type/max 5MB. Real optional vision/OCR service; honest capability unavailable without credentials, never pretend identified. Auth required.
+- `GET /dna` → `{axes:[{name,value}],reading_count,top_genres:[],top_tropes:[],disliked_tropes:[],summary:string}` inferred from user history and explicit taste. Empty history must not invent personality.
+- `GET /capabilities` → `{catalog,vision,web_search,semantic_search,langfuse,...}` truthful configured status.
+
+## Shared domain (`backend/app/domain.py`, lead owned)
+
+Title: `id`, `title`, `alternative_titles:string[]`, `description:string`, `cover_url:string|null`, `kind:string`, `year:int|null`, `genres:string[]`, `tropes:string[]`, `content_rating:safe|suggestive|erotica|explicit|unknown`, `rating:number|null`, `rating_votes:int|null`, `status:string|null`, `sources:Source[]` where Source has `provider,id,url,attribution`. Description is upstream synopsis and must not be used by default in spoilersafe explanation. Unknown ratings excluded unless profile explicitly permits.
+
+TasteProfile: `preferred_genres:string[]`, `preferred_tropes:string[]`, `disliked_tropes:string[]`, `preferred_settings:string[]`, `preferred_archetypes:string[]`, `dealbreakers:string[]`, `allow_adult:bool=false`, `allow_unknown:bool=false`, `spoiler_safe:bool=true`, `novelty_weight:float=0.25` [0,1].
+
+CatalogResult: `items:Title[]`, `warnings:string[]`, `sources:string[]`, `has_more:bool`.
+Recommendation: `title:Title`, `score:float`, `reasons:string[]`, `signals:dict[str,float]`, `cautions:string[]`.
+DiscoveryResult: `message:string`, `items:Recommendation[]`, `warnings:string[]`, `thread_id:string|null`, `route:string`, `evidence:string[]`.
+
+## Integration seam (AI agent owns)
+
+- `from app.catalog.service import CatalogService`; constructor no required arguments, reads env. Async `search(query="",category="all",hidden_gems=False,limit=24) -> CatalogResult`, `get(title_id:str) -> Title|None`, `close()`.
+- `from app.ai.ranking import rank_titles`; pure `rank_titles(titles:list[Title], profile:TasteProfile, feedback:dict[str,str]|None=None, hidden_gems:bool=False, limit:int=24) -> list[Recommendation]`.
+- `from app.ai.workflow import DiscoveryEngine`; constructor `DiscoveryEngine(catalog:CatalogService)`; async `run(query:str,profile:TasteProfile,mode:str="conversation",thread_id:str|None=None,history:list[dict]|None=None) -> DiscoveryResult`; async `identify_image(image:bytes,mime_type:str,query:str,profile:TasteProfile) -> DiscoveryResult`.
+- `from app.observability import configure_observability, instrument_app`; optional hooks, lead owns. Catalog/AI may use standard OTEL spans/logging; never log raw prompts, uploaded bytes or secrets.
+
+AI implementation: grounded structured query parsing; meaningful LangGraph route/parallel retrieval/retry/verify/rank workflow, deterministic local fallback without paid keys, optional OpenAI compatible structured parsing/vision. Entity resolution conservatively merges exact source IDs or strong normalized aliases. Retrieval adapter can use Qdrant optionally; don't require costly models for core workflow. Backend persists thread/history and feedback, AI runs bounded graph. Providers data stay transient/cached, library stores minimal user-referenced snapshots with attribution and documented retention.
+
+## Dependency coordination
+
+Lead owns `pyproject.toml` and lockfile. Send additions before installing. Initial: fastapi, uvicorn, sqlalchemy[asyncio], aiosqlite, asyncpg, pydantic-settings, httpx, mcp, langgraph, python-multipart, argon2-cffi, tenacity, qdrant-client, opentelemetry API/SDK/instrumentation, langfuse, Pillow. Test pytest/asyncio/respx/ruff. UI owns npm package manifest.
+
+## Product direction
+
+Editorial reading room: ink/ivory surfaces, deep berry accent, distinctive large typography, cover-led grid with real attributed provider covers (not bundled or claimed licensed), elegant book-like typographic fallback. Persistent left navigation on desktop and compact mobile nav. First-class BL discovery, nuanced search, hidden gems, library, visual collections and taste/DNA. Honest empty/loading/error/auth-required states. All visible controls work. Responsive at 390,768,1024,1440. Respect reduced motion and keyboard access. No fake percentage badges, fake user activity, invented titles, or generic analytics dashboard.
