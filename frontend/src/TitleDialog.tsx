@@ -56,7 +56,7 @@ function TitleEditor({
                 target="_blank"
                 rel="noreferrer"
               >
-                {s.attribution || s.provider} ↗
+                {s.attribution || s.provider}
               </a>
             </p>
           ))}

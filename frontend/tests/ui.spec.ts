@@ -23,7 +23,10 @@ test("unknown content is an explicit choice independent of BL", async ({
       exact: false,
     }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Review content controls" }).click();
+  await page
+    .getByRole("button", { name: "Review content controls" })
+    .first()
+    .click();
   const request = page.waitForRequest((r) =>
     r.url().includes("allow_unknown=true"),
   );
@@ -41,7 +44,7 @@ test("private reading room requires auth and dialog supports escape", async ({
   page,
 }) => {
   await page.getByRole("button", { name: "My library" }).click();
-  await expect(page.getByText("A room of your own.")).toBeVisible();
+  await expect(page.getByText("Sign in to your library")).toBeVisible();
   await page.getByRole("button", { name: "Sign in or create account" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -195,5 +198,5 @@ test("account sign out is accessible in the topbar and clears private access", a
   ).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "My library", exact: false }).click();
-  await expect(page.getByText("A room of your own.")).toBeVisible();
+  await expect(page.getByText("Sign in to your library")).toBeVisible();
 });

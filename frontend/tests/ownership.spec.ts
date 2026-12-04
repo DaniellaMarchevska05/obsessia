@@ -135,7 +135,9 @@ test("content opt-outs serialize complete drafts while the first response is del
     if (writes.length === 1) await first.promise;
     await r.fulfill({ json: body });
   });
-  await page.getByRole("button", { name: "Content controls" }).click();
+  await page
+    .getByRole("button", { name: "Content controls", exact: true })
+    .click();
   await page.getByLabel("Include adult content").uncheck();
   await page
     .getByLabel("Include titles with unknown content ratings")
@@ -188,7 +190,7 @@ test("browse and discovery keep independent candidates and input drafts", async 
   await page.getByLabel("Your story clues").fill("discovery draft");
   await page.getByRole("button", { name: "Explore", exact: false }).click();
   await expect(
-    page.getByRole("heading", { name: "Browse fixture", exact: true }),
+    page.getByRole("heading", { name: "Browse fixture", exact: true }).first(),
   ).toBeVisible();
   await page.getByLabel("Search titles").fill("browse draft");
   await page
@@ -201,7 +203,7 @@ test("browse and discovery keep independent candidates and input drafts", async 
     "discovery draft",
   );
   await expect(
-    page.getByRole("heading", { name: "Browse fixture", exact: true }),
+    page.getByRole("heading", { name: "Browse fixture", exact: true }).first(),
   ).not.toBeVisible();
 });
 test("detail verifies ID and waits for saved state before allowing edits", async ({
@@ -225,7 +227,7 @@ test("detail verifies ID and waits for saved state before allowing edits", async
       },
     });
   });
-  await page.locator(".titlecard").click();
+  await page.locator(".titlecard").first().click();
   await expect(
     page.getByText("Loading title and saved reading…"),
   ).toBeVisible();
@@ -242,7 +244,7 @@ test("detail verifies ID and waits for saved state before allowing edits", async
   await page.route("**/api/catalog/Browse%20fixture?**", (r) =>
     r.fulfill({ json: title("wrong ID") }),
   );
-  await page.locator(".titlecard").click();
+  await page.locator(".titlecard").first().click();
   await expect(page.getByRole("alert")).toContainText("different title");
   await expect(page.getByRole("button", { name: "Save reading" })).toHaveCount(
     0,
@@ -286,7 +288,7 @@ test("native modal blocks background pointers, contains keyboard focus and resto
   page,
 }) => {
   await setup(page);
-  const trigger = page.locator(".titlecard");
+  const trigger = page.locator(".titlecard").first();
   await trigger.click();
   await expect(page.locator("dialog:modal")).toHaveCount(1);
   await expect(page.getByLabel("Chapter", { exact: true })).toBeVisible();
@@ -324,10 +326,10 @@ test("closed detail A cannot replace detail B and restricted detail offers no sa
     await delayed.promise;
     await r.fulfill({ json: title("A") }).catch(() => {});
   });
-  await page.getByRole("heading", { name: "A", exact: true }).click();
+  await page.getByRole("heading", { name: "A", exact: true }).first().click();
   await expect.poll(() => started).toBe(true);
   await page.keyboard.press("Escape");
-  await page.getByRole("heading", { name: "B", exact: true }).click();
+  await page.getByRole("heading", { name: "B", exact: true }).first().click();
   await expect(
     page.getByRole("dialog").getByRole("heading", { name: "B", exact: true }),
   ).toBeVisible();
@@ -342,7 +344,7 @@ test("closed detail A cannot replace detail B and restricted detail offers no sa
       json: { detail: "Unavailable under current content preferences" },
     }),
   );
-  await page.getByRole("heading", { name: "B", exact: true }).click();
+  await page.getByRole("heading", { name: "B", exact: true }).first().click();
   await expect(page.getByRole("alert")).toContainText(
     "Unavailable under current content preferences",
   );
@@ -364,7 +366,9 @@ test("failed content save retries the latest complete preference draft", async (
       ? r.fulfill({ status: 503, json: { detail: "Save unavailable" } })
       : r.fulfill({ json: saved });
   });
-  await page.getByRole("button", { name: "Content controls" }).click();
+  await page
+    .getByRole("button", { name: "Content controls", exact: true })
+    .click();
   await page.getByLabel("Include adult content").uncheck();
   await page.getByRole("button", { name: "Retry content controls" }).click();
   await expect.poll(() => writes).toBe(2);
@@ -387,7 +391,7 @@ test("failed reading mutation retries its original payload inside the active mod
       ? r.fulfill({ status: 503, json: { detail: "Save failed" } })
       : r.fulfill({ json: payloads[1] });
   });
-  await page.locator(".titlecard").click();
+  await page.locator(".titlecard").first().click();
   await page.getByLabel("Chapter", { exact: true }).fill("7");
   await page.getByRole("button", { name: "Save reading" }).click();
   await page
@@ -417,7 +421,9 @@ test("failed initial taste load retries that request and enables controls only a
     await r.fulfill({ json: taste });
   });
   await page.reload();
-  await page.getByRole("button", { name: "Content controls" }).click();
+  await page
+    .getByRole("button", { name: "Content controls", exact: true })
+    .click();
   await expect(page.getByLabel("Include adult content")).toBeDisabled();
   await page.getByRole("button", { name: "Retry preferences" }).click();
   await expect.poll(() => reads).toBe(2);

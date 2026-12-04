@@ -169,7 +169,7 @@ function DiscoverySession({
               />
             </label>
             <button disabled={busy} className="primary">
-              {busy ? "Thinking…" : "Find my next chapter ↗"}
+              {busy ? "Thinking…" : "Find my next chapter"}
             </button>
           </form>
         )}

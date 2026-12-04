@@ -56,7 +56,7 @@ export function CollectionsPage({
           aria-label="Collection color"
           defaultValue="#702d49"
         />
-        <button>Create shelf ↗</button>
+        <button>Create shelf</button>
       </form>
       {!collections.length && !loading && (
         <section className="empty">
