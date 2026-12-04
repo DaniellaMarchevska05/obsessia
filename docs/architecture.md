@@ -24,7 +24,7 @@ User accounts, hashed sessions and owner-scoped JSON records are persisted. Libr
 
 ## Ranking
 
-Hard content/disliked-trope/dealbreaker/negative-feedback exclusions run before scoring. The transparent score is a sum of normalized genre, trope, setting and archetype agreement; positive feedback; novelty/history signals; a capped vote-shrunk rating signal; and an optional low-vote discovery boost. Missing popularity evidence never counts as proof of obscurity. Stable tie-breaks make regression tests reproducible.
+Recommendation retrieval mixes a broad bounded pool with up to two independently filtered preferred-genre pools. Empty browse queries use recent additions rather than alphabetical relevance ties. Duplicate snapshots merge conservatively before hard content/disliked-trope/dealbreaker/negative-feedback exclusions run and before scoring. The transparent score is a sum of normalized genre, trope, setting and archetype agreement; positive feedback; novelty/history signals; a capped vote-shrunk rating signal; and an optional low-vote discovery boost. Missing popularity evidence never counts as proof of obscurity. Stable tie-breaks make regression tests reproducible.
 
 This is a heuristic starting point, not a calibrated probability of enjoyment. It needs broader human relevance judgments and prospective user feedback before claiming real-world recommendation quality. Synthetic unit judgments establish implementation properties, not external validity. Optional semantic retrieval contributes candidate similarity when configured, while the metadata safety filter remains authoritative.
 

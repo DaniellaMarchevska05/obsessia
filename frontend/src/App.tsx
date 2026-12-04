@@ -1,3 +1,7 @@
+import { DiscoveryPage } from "./DiscoveryPage";
+import { Modal } from "./Modal";
+import { invalidateSession, StaleRequest } from "./api";
+import { useOperation } from "./requests";
 import { TitleDialog } from "./TitleDialog";
 import { AuthDialog } from "./AuthDialog";
 import { LibraryPage } from "./LibraryPage";
@@ -6,7 +10,7 @@ import { TastePage } from "./TastePage";
 import { Cover } from "./Cover";
 import { ReadingDNA } from "./ReadingDNA";
 import { StoryGrid, type Recommendation } from "./StoryGrid";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   api,
   defaultTaste,
@@ -39,32 +43,30 @@ function App() {
     [search, setSearch] = useState(""),
     [taste, setTaste] = useState<Taste>(defaultTaste),
     [controls, setControls] = useState(false),
+    [tasteReady, setTasteReady] = useState(false),
     [warnings, setWarnings] = useState<string[]>([]),
     [selected, setSelected] = useState<Title | null>(null),
     [entries, setEntries] = useState<Entry[]>([]),
     [collections, setCollections] = useState<Collection[]>([]),
     [dna, setDna] = useState<any>(null),
-    [mode, setMode] = useState("conversation"),
-    [thread, setThread] = useState<string>(),
-    [messages, setMessages] = useState<{ role: string; text: string }[]>([]),
     [recommendations, setRecommendations] = useState<Recommendation[]>([]),
     [view, setView] = useState("browse"),
     [legal, setLegal] = useState<string | null>(null),
     [caps, setCaps] = useState<any>(null),
     [reload, setReload] = useState(0);
-  const fail = (e: unknown) =>
-    setError(e instanceof Error ? e.message : "Something went wrong");
+  const {
+    run: operate,
+    busy: mutating,
+    error: mutationError,
+    retry: retryMutation,
+  } = useOperation();
   const run = async (fn: () => Promise<void>) => {
-    setError("");
     setNotice("");
-    setLoading(true);
-    try {
-      await fn();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setLoading(false);
-    }
+    await operate(fn);
+  };
+  const fail = (e: unknown) => {
+    if (!(e instanceof StaleRequest))
+      setError(e instanceof Error ? e.message : "Request failed.");
   };
   useEffect(() => {
     api("/auth/me")
@@ -75,8 +77,26 @@ function App() {
       .catch(() => {});
   }, []);
   useEffect(() => {
-    if (user) api<Taste>("/taste").then(setTaste).catch(fail);
-    else setTaste(defaultTaste);
+    let active = true;
+    setTasteReady(false);
+    if (user)
+      api<Taste>("/taste")
+        .then((value) => {
+          if (active) {
+            setTaste(value);
+            setTasteReady(true);
+          }
+        })
+        .catch((e) => {
+          if (active) fail(e);
+        });
+    else {
+      setTaste(defaultTaste);
+      setTasteReady(true);
+    }
+    return () => {
+      active = false;
+    };
   }, [user]);
   useEffect(() => {
     let active = true;
@@ -132,49 +152,60 @@ function App() {
     reload,
     view,
   ]);
+  const clearPrivate = () => {
+    setUser(null);
+    setEntries([]);
+    setCollections([]);
+    setDna(null);
+    setTitles([]);
+    setRecommendations([]);
+    setTaste(defaultTaste);
+    setSelected(null);
+    setAuth(false);
+    setRegister(false);
+    setQuery("");
+    setSearch("");
+    setWarnings([]);
+    setView("browse");
+    setControls(false);
+    setPage("Explore");
+  };
   useEffect(() => {
-    if (!selected) return;
-    api("/collections")
-      .then((x) => setCollections(x.items))
-      .catch(() => {});
-    api("/library")
-      .then((x) => setEntries(x.items))
-      .catch(() => {});
-  }, [selected]);
-  useEffect(() => {
-    const dialog = document.querySelector("dialog");
-    if (!dialog) return;
-    const previous = document.activeElement as HTMLElement;
-    const nodes = () =>
-      Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          "button,input,textarea,select,a[href]",
-        ),
-      ).filter((n) => !n.hasAttribute("disabled"));
-    nodes()[0]?.focus();
-    const handle = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setAuth(false);
-        setSelected(null);
-        setLegal(null);
-      }
-      if (e.key === "Tab") {
-        const n = nodes();
-        if (e.shiftKey && document.activeElement === n[0]) {
-          e.preventDefault();
-          n[n.length - 1]?.focus();
-        } else if (!e.shiftKey && document.activeElement === n[n.length - 1]) {
-          e.preventDefault();
-          n[0]?.focus();
-        }
-      }
+    const expire = () => {
+      clearPrivate();
+      setNotice("Your session expired. Sign in to continue.");
     };
-    document.addEventListener("keydown", handle);
-    return () => {
-      document.removeEventListener("keydown", handle);
-      previous?.focus();
-    };
-  }, [auth, selected, legal]);
+    window.addEventListener("session-expired", expire);
+    return () => window.removeEventListener("session-expired", expire);
+  }, []);
+  const signOut = () => {
+    invalidateSession();
+    clearPrivate();
+    run(async () => {
+      await api("/auth/logout", "POST");
+      setNotice("You are signed out.");
+    });
+  };
+  const acceptUser = (next: any) => {
+    invalidateSession();
+    clearPrivate();
+    setUser(next);
+  };
+  const tasteDraft = useRef(taste);
+  tasteDraft.current = taste;
+  const { run: savePreference, error: preferenceError } = useOperation();
+  const updateContent = (
+    key: "allow_unknown" | "allow_adult",
+    value: boolean,
+  ) => {
+    const next = { ...tasteDraft.current, [key]: value };
+    tasteDraft.current = next;
+    setTaste(next);
+    if (user)
+      savePreference(async () => {
+        await api("/taste", "PUT", next);
+      });
+  };
   const navigate = (p: string) => {
     setPage(p);
     setError("");
@@ -217,18 +248,8 @@ function App() {
             obsessed with stories.
           </p>
           <button
-            onClick={() =>
-              user
-                ? run(async () => {
-                    await api("/auth/logout", "POST");
-                    setUser(null);
-                    setEntries([]);
-                    setCollections([]);
-                    setMessages([]);
-                    setThread(undefined);
-                  })
-                : setAuth(true)
-            }
+            disabled={mutating}
+            onClick={() => (user ? signOut() : setAuth(true))}
           >
             {user ? "Sign out" : "Enter your reading room"} ↗
           </button>
@@ -237,9 +258,18 @@ function App() {
       <main id="main" className={page === "Explore" ? "explore" : undefined}>
         <header className="topbar">
           <span>Manga. Manhwa. Manhua.</span>
-          <button onClick={() => setAuth(true)}>
-            {user?.display_name || user?.email || "Sign in"} ↗
-          </button>
+          {user ? (
+            <div className="account-actions">
+              <span className="account-name">
+                {user.display_name || user.email}
+              </span>
+              <button onClick={signOut} disabled={mutating}>
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <button onClick={() => setAuth(true)}>Sign in ↗</button>
+          )}
         </header>
         <div className="pagehead">
           <span className="eyebrow">YOUR NEXT CHAPTER</span>
@@ -266,6 +296,12 @@ function App() {
                       : "A portrait drawn from your reading, never a guess about you."}
           </p>
         </div>
+        {mutationError && (
+          <p role="alert" className="message error">
+            {mutationError}{" "}
+            <button onClick={retryMutation}>Retry sign out</button>
+          </p>
+        )}
         {error && (
           <div role="alert" className="message error">
             {error}
@@ -356,6 +392,21 @@ function App() {
                 {controls && (
                   <section className="controls">
                     <h3>Your boundaries, your choice.</h3>
+                    {preferenceError && (
+                      <p role="alert">
+                        {preferenceError}
+                        <button
+                          onClick={() =>
+                            updateContent(
+                              "allow_unknown",
+                              tasteDraft.current.allow_unknown,
+                            )
+                          }
+                        >
+                          Retry content controls
+                        </button>
+                      </p>
+                    )}
                     <p>
                       BL is a category, independent of content ratings. Many
                       provider records have no verified rating.
@@ -365,14 +416,9 @@ function App() {
                         <input
                           type="checkbox"
                           checked={taste[k]}
+                          disabled={!tasteReady}
                           onChange={(e) => {
-                            const next = { ...taste, [k]: e.target.checked };
-                            if (user)
-                              run(async () => {
-                                await api("/taste", "PUT", next);
-                                setTaste(next);
-                              });
-                            else setTaste(next);
+                            updateContent(k, e.target.checked);
                           }}
                         />
                         {k === "allow_unknown"
@@ -419,153 +465,19 @@ function App() {
                 {!loading && cards(titles)}
               </>
             )}
-            {page === "Find a story" && (
-              <>
-                <div className="tabs">
-                  {["conversation", "title_finder", "image"].map((m) => (
-                    <button
-                      aria-pressed={mode === m}
-                      key={m}
-                      onClick={() => {
-                        setMode(m);
-                        setThread(undefined);
-                      }}
-                    >
-                      {m === "conversation"
-                        ? "Talk it through"
-                        : m === "title_finder"
-                          ? "Find a forgotten title"
-                          : "From an image"}
-                    </button>
-                  ))}
-                </div>
-                <section className="conversation">
-                  {messages.length ? (
-                    messages.map((m, i) => (
-                      <p className={"bubble " + m.role} key={i}>
-                        <small>{m.role === "you" ? "YOU" : "OBSESSIA"}</small>
-                        {m.text}
-                      </p>
-                    ))
-                  ) : (
-                    <>
-                      <h2>
-                        “Something slow burn,
-                        <br />
-                        with people who feel real.”
-                      </h2>
-                      <p>
-                        Tell us what matters: mood, setting, relationships, and
-                        what you’d rather avoid.
-                      </p>
-                    </>
-                  )}
-                  {!user ? (
-                    <button className="primary" onClick={() => setAuth(true)}>
-                      Sign in to discover
-                    </button>
-                  ) : (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const form = e.currentTarget;
-                        run(async () => {
-                          let result;
-                          if (mode === "image") {
-                            const file = (
-                              form.elements.namedItem(
-                                "image",
-                              ) as HTMLInputElement
-                            ).files?.[0];
-                            if (!file) throw Error("Choose an image first.");
-                            if (file.size > 5 * 1024 * 1024)
-                              throw Error("Choose an image smaller than 5 MB.");
-                            const data = new FormData();
-                            data.append("image", file);
-                            data.append("query", query);
-                            result = await api("/identify-image", "POST", data);
-                          } else
-                            result = await api("/discover", "POST", {
-                              query,
-                              mode,
-                              thread_id: thread,
-                            });
-                          setMessages((m) => [
-                            ...m,
-                            { role: "you", text: query || "Image submitted" },
-                            { role: "assistant", text: result.message },
-                            ...(result.warnings || []).map((text: string) => ({
-                              role: "assistant",
-                              text,
-                            })),
-                          ]);
-                          setThread(result.thread_id);
-                          setTitles(result.items.map((r: any) => r.title));
-                          setRecommendations(result.items);
-                          setQuery("");
-                        });
-                      }}
-                    >
-                      {mode === "image" && (
-                        <>
-                          <div
-                            className="capabilities"
-                            aria-label="Image capabilities"
-                          >
-                            <p>
-                              Text recognition (OCR):{" "}
-                              {caps?.ocr === true
-                                ? "Available. Visible text can help find a title."
-                                : caps?.ocr === false
-                                  ? "Unavailable on this server."
-                                  : "Status unavailable; checked when you submit."}
-                            </p>
-                            <p>
-                              Visual identification:{" "}
-                              {caps?.vision === true
-                                ? "Available. Visual clues can help search the catalog."
-                                : caps?.vision === false
-                                  ? "Unavailable on this server."
-                                  : "Status unavailable; checked when you submit."}
-                            </p>
-                            <p>
-                              Neither method guarantees a match. Results explain
-                              which evidence was found.
-                            </p>
-                          </div>
-                          <label>
-                            Image (maximum 5 MB)
-                            <input
-                              name="image"
-                              type="file"
-                              accept="image/png,image/jpeg,image/webp"
-                              required
-                            />
-                          </label>
-                        </>
-                      )}
-                      <label>
-                        Your story clues
-                        <textarea
-                          required={mode !== "image"}
-                          value={query}
-                          onChange={(e) => setQuery(e.target.value)}
-                          placeholder="What are you looking for?"
-                        />
-                      </label>
-                      <button disabled={loading} className="primary">
-                        {loading ? "Thinking…" : "Find my next chapter ↗"}
-                      </button>
-                    </form>
-                  )}
-                </section>
-                {messages.length > 0 && cards(titles)}
-              </>
-            )}
+            <div hidden={page !== "Find a story"}>
+              <DiscoveryPage
+                key={user?.id || "anonymous"}
+                user={user}
+                setAuth={setAuth}
+                caps={caps}
+                setSelected={setSelected}
+              />
+            </div>
             {page === "My library" && (
               <LibraryPage
                 entries={entries}
-                loading={loading}
+                loading={mutating || loading}
                 navigate={navigate}
                 setSelected={setSelected}
               />
@@ -573,9 +485,8 @@ function App() {
             {page === "Collections" && (
               <CollectionsPage
                 collections={collections}
-                run={run}
                 setReload={setReload}
-                loading={loading}
+                loading={mutating || loading}
                 cards={cards}
               />
             )}
@@ -583,9 +494,8 @@ function App() {
               <TastePage
                 taste={taste}
                 setTaste={setTaste}
-                run={run}
                 setNotice={setNotice}
-                loading={loading}
+                loading={mutating || loading}
               />
             )}
             {page === "Reading DNA" && dna && <ReadingDNA dna={dna} />}
@@ -609,7 +519,7 @@ function App() {
         </footer>
       </main>
       {legal && (
-        <dialog open aria-modal="true">
+        <Modal labelledBy="policy-title" onClose={() => setLegal(null)}>
           <button
             className="close"
             aria-label="Close policy"
@@ -617,38 +527,38 @@ function App() {
           >
             ×
           </button>
-          <h2>{legal}</h2>
+          <h2 id="policy-title">{legal}</h2>
           <p>
             {legal === "Privacy"
               ? "Your account, saved reading, preferences, and discovery conversations are stored by this service. Images are sent for identification only when you submit them. Covers load from external providers, which receive normal browser requests. Never include sensitive personal information in discovery prompts."
               : "Obsessia helps you discover and organize reading. Catalog metadata and covers belong to their respective providers and rights holders; source links appear in title details. Recommendations are suggestions, not guarantees. Content ratings may be missing or incomplete."}
           </p>
-        </dialog>
+        </Modal>
       )}
       {auth && (
         <AuthDialog
           register={register}
           setRegister={setRegister}
-          run={run}
-          setUser={setUser}
+          setUser={acceptUser}
           setAuth={setAuth}
-          error={error}
-          loading={loading}
+          loading={mutating || loading}
         />
       )}
       {selected && (
         <TitleDialog
+          key={
+            selected.id +
+            String(taste.allow_unknown) +
+            String(taste.allow_adult)
+          }
+          taste={taste}
           setAuth={setAuth}
           selected={selected}
           setSelected={setSelected}
           user={user}
-          entries={entries}
-          collections={collections}
-          run={run}
           setNotice={setNotice}
           setReload={setReload}
-          error={error}
-          loading={loading}
+          loading={mutating || loading}
         />
       )}
     </>

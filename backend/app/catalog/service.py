@@ -4,6 +4,7 @@ import asyncio
 import re
 import time
 from collections import OrderedDict
+from itertools import zip_longest
 from uuid import UUID
 
 import httpx
@@ -64,9 +65,10 @@ class CatalogService:
 
     async def _mu_search(self, query, category, hidden_gems, limit, search_type, filters):
         genres = [["Yaoi"], ["Shounen Ai"]] if category == "bl" else [[]]
-        items, warnings = [], []
+        branches, warnings = [], []
         has_more = False
         for selected in genres:
+            items = []
             page = 1
             # At most two pages per branch, including empty locally filtered pages.
             for _ in range(2):
@@ -102,6 +104,9 @@ class CatalogService:
                 if not isinstance(next_page, int) or next_page <= page or len(items) >= limit:
                     break
                 page = next_page
+            branches.append(items)
+        # Give both BL branches representation before the global result limit.
+        items = [item for row in zip_longest(*branches) for item in row if item is not None]
         if has_more:
             warnings.append("Catalog retrieval is bounded; additional provider pages may exist.")
         return CatalogResult(
@@ -197,6 +202,12 @@ class CatalogService:
                 sources.extend(result.sources)
                 has_more = has_more or result.has_more
         normalized = deduplicate(items)
+        if query.strip() and search_type == "title":
+            query_key = key(query)
+            normalized.sort(
+                key=lambda title: query_key
+                not in {key(title.title), *(key(alias) for alias in title.alternative_titles)}
+            )
         for title in normalized:
             self._remember(title)
         if any(t.content_rating == "unknown" for t in normalized):

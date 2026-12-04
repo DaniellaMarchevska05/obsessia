@@ -14,19 +14,16 @@ export function ReadingDNA({ dna }: { dna: DNA }) {
       <p>{dna.summary}</p>
       {dna.axes.length > 0 && (
         <figure>
-          <figcaption>Genre presence in your library</figcaption>
+          <figcaption>Weighted genre preferences</figcaption>
           <p>
-            Share of saved titles tagged with each genre. A title can have
-            several genres.
+            Weighted preference share, shaped by your ratings and favorites.
+            Genres can overlap, so shares need not add up to 100%.
           </p>
           {dna.axes.map((axis) => (
             <div className="dna-bar" key={axis.name}>
               <label htmlFor={"dna-" + axis.name}>
                 {axis.name}
-                <span>
-                  {Math.round(axis.value * dna.reading_count)} of{" "}
-                  {dna.reading_count} titles · {Math.round(axis.value * 100)}%
-                </span>
+                <span>{Math.round(axis.value * 100)}% weighted share</span>
               </label>
               <meter id={"dna-" + axis.name} value={axis.value} min={0} max={1}>
                 {Math.round(axis.value * 100)}%

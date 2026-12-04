@@ -545,9 +545,10 @@ def create_app(database_url=None, catalog=None, discovery=None):
             result.warnings.extend(pool.warnings)
         result.warnings = list(dict.fromkeys(result.warnings))
         suppression_warning(result, p)
-        titles = [t for t in result.items if allowed(t, p, feedback)]
         return {
-            "items": rank_titles(titles, p, feedback, hidden_gems, limit),
+            # Deduplicate before filtering so a stricter snapshot from any pool
+            # cannot be discarded in favor of a permissive duplicate.
+            "items": rank_titles(result.items, p, feedback, hidden_gems, limit),
             "warnings": result.warnings,
             "strategy": "Metadata and reading-history ranking signals",
         }

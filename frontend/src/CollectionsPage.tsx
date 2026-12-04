@@ -1,28 +1,27 @@
+import { useRequests, useOperation } from "./requests";
 import type { Dispatch, SetStateAction, ReactNode } from "react";
-import {
-  api,
-  type Taste,
-  type Collection,
-  type Title,
-  type Entry,
-} from "./api";
-import { Cover } from "./Cover";
-type Run = (fn: () => Promise<void>) => Promise<void>;
+import type { Collection, Title } from "./api";
 export function CollectionsPage({
   collections,
-  run,
   setReload,
   loading,
   cards,
 }: {
   collections: Collection[];
-  run: Run;
   setReload: Dispatch<SetStateAction<number>>;
   loading: boolean;
   cards: (titles: Title[]) => ReactNode;
 }) {
+  const request = useRequests();
+  const { run, error, busy, retry } = useOperation();
   return (
     <>
+      {error && (
+        <p role="alert">
+          {error}
+          <button onClick={retry}>Retry operation</button>
+        </p>
+      )}
       <form
         className="search"
         onSubmit={(e) => {
@@ -30,7 +29,7 @@ export function CollectionsPage({
           const f = e.currentTarget;
           const data = new FormData(f);
           run(async () => {
-            await api("/collections", "POST", {
+            await request("/collections", "POST", {
               name: data.get("name"),
               description: data.get("description"),
               color: data.get("color"),
@@ -76,9 +75,10 @@ export function CollectionsPage({
               e.preventDefault();
               const d = new FormData(e.currentTarget);
               run(async () => {
-                await api("/collections/" + c.id, "PATCH", {
+                await request("/collections/" + c.id, "PATCH", {
                   name: d.get("name"),
                   description: d.get("description"),
+                  color: d.get("color"),
                 });
                 setReload((x) => x + 1);
               });
@@ -95,12 +95,21 @@ export function CollectionsPage({
               name="description"
               defaultValue={c.description}
             />
+            <label className="collection-color">
+              Shelf color
+              <input
+                type="color"
+                name="color"
+                aria-label="Edit collection color"
+                defaultValue={c.color}
+              />
+            </label>
             <button>Save changes</button>
             <button
               type="button"
               onClick={() =>
                 run(async () => {
-                  await api("/collections/" + c.id, "DELETE");
+                  await request("/collections/" + c.id, "DELETE");
                   setReload((x) => x + 1);
                 })
               }
@@ -114,7 +123,7 @@ export function CollectionsPage({
               key={t.id}
               onClick={() =>
                 run(async () => {
-                  await api(
+                  await request(
                     `/collections/${c.id}/titles/${encodeURIComponent(t.id)}`,
                     "DELETE",
                   );

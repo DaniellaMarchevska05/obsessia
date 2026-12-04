@@ -315,3 +315,40 @@ async def test_cancel_during_initialize_and_configured_host_header(monkeypatch):
         await conn.close()
     assert headers[0]["host"] == "localhost:8000"
     assert conn._owner.done() and conn._ready.done()
+
+
+async def test_bl_branches_share_limit_and_exact_alias_wins(monkeypatch):
+    catalog = CatalogService()
+    catalog.mu.config = MCPConfig(command="unused")
+    catalog.md.config = MCPConfig()
+
+    async def call(name, args):
+        genre = args["request"]["genres"][0]
+        start = 1 if genre == "Yaoi" else 10
+        return SimpleNamespace(
+            structuredContent={
+                "results": [
+                    {
+                        "record": {
+                            "series_id": start + i,
+                            "title": f"Fixture {start + i}",
+                            "associated": [{"title": "Exact remembered alias"}]
+                            if start == 10 and i == 0
+                            else [],
+                            "genres": [{"genre": genre}],
+                        }
+                    }
+                    for i in range(3)
+                ]
+            },
+            content=[],
+        )
+
+    monkeypatch.setattr(catalog.mu, "call", call)
+    try:
+        browse = await catalog.search(category="bl", limit=2)
+        assert [t.id for t in browse.items] == ["mu:1", "mu:10"]
+        search = await catalog.search("Exact remembered alias", category="bl", limit=1)
+        assert [t.id for t in search.items] == ["mu:10"]
+    finally:
+        await catalog.close()

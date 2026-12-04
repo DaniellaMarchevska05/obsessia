@@ -27,11 +27,24 @@ def test_recommendations_retrieve_bounded_preference_pools_then_enforce_dislikes
     class PreferenceCatalog(FixtureCatalog):
         calls = []
 
+        async def search(self, *args):
+            return CatalogResult(
+                items=[
+                    Title(
+                        id="conflict",
+                        title="Fixture conflict",
+                        genres=["Fantasy"],
+                        content_rating="unknown",
+                    )
+                ]
+            )
+
         async def retrieve(self, query, category, hidden_gems, limit, filters):
             self.calls.append((category, hidden_gems, limit, filters))
             genre = filters["genres"][0]
             return CatalogResult(
                 items=[
+                    Title(id="conflict", title="Fixture conflict", content_rating="explicit"),
                     Title(
                         id=genre, title=f"Fixture {genre}", genres=[genre], content_rating="safe"
                     ),
@@ -55,12 +68,14 @@ def test_recommendations_retrieve_bounded_preference_pools_then_enforce_dislikes
             json={
                 "preferred_genres": ["Fantasy", "Romance", "Comedy"],
                 "disliked_tropes": ["Cheating"],
+                "allow_unknown": True,
             },
         )
         result = c.get("/api/recommendations?category=manhwa&hidden_gems=true").json()
         ids = [r["title"]["id"] for r in result["items"]]
         assert set(ids[:2]) == {"Fantasy", "Romance"}
         assert "excluded" not in ids
+        assert "conflict" not in ids
         assert catalog.calls == [
             ("manhwa", True, 25, {"genres": ["Fantasy"]}),
             ("manhwa", True, 25, {"genres": ["Romance"]}),

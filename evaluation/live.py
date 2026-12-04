@@ -29,8 +29,10 @@ def matches_expected(title, case: dict) -> bool:
     return bool(expected & {normalized(s) for s in [title.title, *title.alternative_titles]})
 
 
-async def run(limit: int) -> dict:
+async def run(limit: int, bl_category: bool = False) -> dict:
     cases = json.loads(Path(__file__).with_name("catalog.json").read_text())["cases"][:limit]
+    if bl_category:
+        cases = [case for case in cases if case["bl"]]
     catalog = CatalogService()
     results = []
     try:
@@ -40,7 +42,9 @@ async def run(limit: int) -> dict:
             warnings = []
             titles = []
             try:
-                result = await catalog.search(query=case["query"], limit=10)
+                result = await catalog.search(
+                    query=case["query"], category="bl" if bl_category else "all", limit=10
+                )
                 warnings = result.warnings
                 titles = result.items
                 if not result.sources:
@@ -80,6 +84,7 @@ async def run(limit: int) -> dict:
     return {
         "measured_at": datetime.now(UTC).isoformat(),
         "scope": "live editorial title sample",
+        "category": "bl" if bl_category else "all",
         "note": "Bounded page coverage, not full catalog coverage. Errors count as misses. Known source IDs required; otherwise alias and kind matching can still be ambiguous.",
         "model_cost_usd": 0,
         "model_tokens": 0,
@@ -95,8 +100,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, default=6, choices=range(1, 20))
     parser.add_argument("--output", type=Path, default=Path("evaluation/results/live.json"))
+    parser.add_argument(
+        "--bl-category", action="store_true", help="Probe BL cases through the BL category union"
+    )
     args = parser.parse_args()
-    report = asyncio.run(run(args.limit))
+    report = asyncio.run(run(args.limit, args.bl_category))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({k: v for k, v in report.items() if k != "results"}, indent=2))

@@ -198,3 +198,65 @@ Ruff check passed over catalog, AI, observability, evaluation and the selected i
 - Qdrant creates/deletes a per-request collection; it is not a persistent full-catalog index. On a reported cleanup outage, operators must recover orphan `obsessia_ephemeral_*` collections after draining active API work. No automated expiry guarantee is asserted. The warning/log path is verified; a live Qdrant outage was not exercised.
 - The independent scope's Docker/Compose/nginx/CI configuration was reviewed statically. Docker is unavailable, so actual builds, Compose host routing and external deployments were not executed here. Configured capability flags are not health attestations.
 - Only `docs/review-backend-independent.md` was edited in this review pass. No commits, branches, other agents, external calls, or implementation edits.
+
+## Narrow root-authored follow-up review — 2026-12-04
+
+Reviewer: AI/catalog owner, independently reviewing only the newly root-authored Adult mapping, empty-browse ordering and preference-pool combination changes. This is not a self-review approval of the previously authored catalog/ranking implementation. Only this report was edited. This later checkpoint supersedes the earlier approval **for this new change set**.
+
+**Decision at this checkpoint:** Adult mapping and browse ordering verified; preference-pool combination has one reproduced P1 blocker pending the root's fix/regression. No other actionable blocker found within this narrow scope.
+
+### P1 — Pool prefilter discards stricter metadata before identity deduplication
+
+**Location:** `backend/app/main.py:542–550`, specifically the `allowed(...)` list comprehension before `rank_titles`.
+
+The new endpoint combines independently retrieved pools, then individually excludes restricted records before the ranker's conservative identity merge. An allowed duplicate can survive after the copy carrying stronger safety evidence is removed.
+
+**Independent reproduction:** inject a synthetic broad pool containing `mu:42` with genre Fantasy and content `unknown`; inject the preference pool containing the same `mu:42` with genres Fantasy + Adult, normalized as `explicit`. Save preferred Fantasy, `allow_unknown=true`, `allow_adult=false`, and call the actual FastAPI `/api/recommendations` route using an isolated in-memory SQLite account.
+
+- API result: **200**, containing `mu:42`, classification **unknown**, genres **[Fantasy]**.
+- Calling `rank_titles([unknown_copy, restricted_copy], same_profile)` directly returns **zero** recommendations because it merges both copies before `permitted`.
+
+This establishes a metadata-combination failure, not a claim that every live provider query emits conflicting metadata. Independent pools may differ in completeness/freshness; retrieved restriction evidence must not be discarded. The same ordering can discard a duplicate containing an excluded trope.
+
+**Required fix:** preserve all pool records through conservative identity merging, then enforce hard controls/feedback/dislikes and rank. Passing all candidates directly to the shared ranker is sufficient for its existing deduplicate-then-permitted contract; any additional API filter should run on merged results. Test Adult/unknown duplicates and disliked-trope duplicates, in both pool orders.
+
+The root acknowledged this reproduction and plans to remove the prefilter and add a regression. That fix had **not yet been independently verified** when this checkpoint was appended.
+
+### Verified parts of the change
+
+- `backend/app/catalog/normalize.py:53–59`: exact normalized Adult/Hentai tags select the conservative explicit bucket; Smut remains erotica. Yaoi, Shounen Ai and Ecchi do not imply a known rating and remain unknown. Unknown opt-in cannot permit Adult/Hentai/Smut while adult content is disabled; adult opt-in alone cannot permit unknown Ecchi/BL. The six root-authored mapping cases pass.
+- `backend/app/catalog/service.py:73–87`: an independent intercepted-MCP probe confirmed empty and whitespace-only queries use `date_added`; nonempty title queries retain `score`. Hidden-gem requests retain `max_rating_votes=100` for both browse and title search. No provider data or live network was used in this probe.
+- `backend/app/main.py:530–541`: one broad request plus at most two separate preferred-genre requests are scheduled; category and hidden-gem settings are forwarded. Preferences use separate pools, avoiding an unintended genre intersection. Existing provider page/queue bounds remain in force.
+- The root regression demonstrates that Fantasy/Romance candidates absent from the broad pool enter the returned ranking and a standalone Cheating candidate is excluded. It did not cover conflicting duplicate safety evidence, which is the blocker above.
+
+### Test evidence and limits
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest \
+  backend/tests/test_catalog_integrations.py backend/tests/test_regressions.py \
+  -q -p no:cacheprovider
+```
+
+**22 passed in 2.05 seconds.** Additionally ran the bounded intercepted-MCP ordering probe and isolated FastAPI duplicate-conflict reproduction described above. No backend implementation/test files were edited, no paid or live catalog calls were made, and no commits/branch changes occurred. This checkpoint does not certify the forthcoming root fix, frontend fixes or a whole-product release.
+
+## Narrow root follow-up — fix verified and approved (2026-12-04)
+
+**Decision:** approve the root-authored changes within this narrow backend scope. The pool-conflict P1 above is **resolved**; no remaining actionable blocker was found. This supersedes the pending decision in the immediately preceding checkpoint and supports freezing this backend change set. It does not approve frontend changes or untested live integrations.
+
+### Independently verified behavior
+
+- **Merge before filtering:** `backend/app/main.py:548–551` now passes every combined pool record directly to `rank_titles`, preserving its conservative deduplicate-then-permitted order. Replayed the original FastAPI reproduction using Adult/unknown duplicates: no item is returned. Extended the independent in-memory API probe to both pool orders and to clean/Cheating duplicates; all four cases return an empty list under the applicable hard exclusion. The root's expanded recommendation regression also passes while retaining newly retrieved Fantasy/Romance candidates.
+- **BL branch allocation:** `backend/app/catalog/service.py:66–109` accumulates each genre branch separately and interleaves them before global deduplication/truncation. An intercepted MCP probe with Yaoi IDs `[1,2,3]` and Shounen Ai IDs `[10,20,30]` produced `[1,10,2,20]` at limit four. Both requests retained a single distinct genre; they were not combined into an intersection. The existing two-page-per-branch bounds remain unchanged.
+- **Exact title/alias promotion:** `backend/app/catalog/service.py:204–210` performs a stable exact normalized title/alias promotion after deduplication and before the limit, only for nonempty title searches. The independent probe put a primary-title match in the first branch and an alias match at the **end** of the second branch: results were `[1,30,10,2,20,3]`, preserving relative order within exact matches and remaining candidates. The new root regression additionally verifies the second branch's exact alias wins at limit one. This promotes matching candidates; it does not merge unrelated identities or assert a confirmed identification.
+- **Prior narrow checks remain valid:** Adult/Hentai remain restricted, Smut remains erotica, Ecchi/BL remain unknown; empty browse uses `date_added`, nonempty title search uses `score`, and hidden-gem requests retain the 100-vote ceiling. These are bounded candidate-generation policies, not evidence of full-catalog recall.
+
+### Final narrow-review evidence
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest \
+  backend/tests/test_catalog_integrations.py backend/tests/test_regressions.py \
+  backend/tests/test_ai_workflow.py backend/tests/test_ai_retrieval.py \
+  -q -p no:cacheprovider
+```
+
+**61 passed in 2.64 seconds**, no skips. Ruff passed on the reviewed normalization, catalog service, API and root regression modules. The additional four-case API conflict probe and stable-order/BL allocation probe passed independently of the committed assertions. Tests used local synthetic fixtures, a local stdio MCP peer, optional installed OCR and in-memory/vector provider fixtures; no new live catalog or paid calls were made. Only this review report was edited; backend implementation and tests remained untouched.

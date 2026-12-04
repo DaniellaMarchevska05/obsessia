@@ -1,19 +1,19 @@
+import { useRequests, useOperation } from "./requests";
 import type { Dispatch, SetStateAction } from "react";
-import { api, type Taste } from "./api";
-type Run = (fn: () => Promise<void>) => Promise<void>;
+import { type Taste } from "./api";
 export function TastePage({
   taste,
   setTaste,
-  run,
   setNotice,
   loading,
 }: {
   taste: Taste;
   setTaste: Dispatch<SetStateAction<Taste>>;
-  run: Run;
   setNotice: Dispatch<SetStateAction<string>>;
   loading: boolean;
 }) {
+  const request = useRequests();
+  const { run, error, busy, retry } = useOperation();
   return (
     <form
       className="taste"
@@ -33,12 +33,20 @@ export function TastePage({
               ...new Set(taste[key].map((term) => term.trim()).filter(Boolean)),
             ];
           }
-          await api("/taste", "PUT", cleaned);
+          await request("/taste", "PUT", cleaned);
           setTaste(cleaned);
           setNotice("Your preferences are saved.");
         });
       }}
     >
+      {error && (
+        <p role="alert">
+          {error}
+          <button type="button" onClick={retry}>
+            Retry save
+          </button>
+        </p>
+      )}
       {(
         [
           "preferred_genres",
@@ -92,7 +100,7 @@ export function TastePage({
         </label>
         <p>BL preferences do not change your content permissions.</p>
       </fieldset>
-      <button className="primary" disabled={loading}>
+      <button className="primary" disabled={loading || busy}>
         Save my taste
       </button>
     </form>

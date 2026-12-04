@@ -772,3 +772,38 @@ footer button {
     margin: 16px 0;
   }
 }
+.account-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.account-name {
+  max-width: 160px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.collection-color {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.collection form .collection-color input {
+  min-width: 44px;
+  width: 44px;
+  height: 40px;
+  flex: none;
+}
+@media (max-width: 700px) {
+  .account-name {
+    display: none;
+  }
+}
+dialog::backdrop {
+  background: #20192099;
+}
+dialog {
+  box-shadow: 0 16px 64px #20192033;
+}

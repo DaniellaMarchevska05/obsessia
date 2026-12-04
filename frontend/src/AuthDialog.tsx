@@ -1,32 +1,30 @@
+import { Modal } from "./Modal";
+import { useRequests, useOperation } from "./requests";
 import type { Dispatch, SetStateAction } from "react";
-import { api, type Title, type Entry, type Collection, type User } from "./api";
-import { Cover } from "./Cover";
-type Run = (fn: () => Promise<void>) => Promise<void>;
+import type { User } from "./api";
 export function AuthDialog({
   register,
   setRegister,
-  run,
   setUser,
   setAuth,
-  error,
   loading,
 }: {
   register: boolean;
   setRegister: Dispatch<SetStateAction<boolean>>;
-  run: Run;
   setUser: (user: User) => void;
   setAuth: Dispatch<SetStateAction<boolean>>;
-  error: string;
   loading: boolean;
 }) {
+  const request = useRequests();
+  const { run, error, busy, retry } = useOperation();
   return (
-    <dialog open aria-modal="true" aria-labelledby="auth-title">
+    <Modal labelledBy="auth-title" onClose={() => setAuth(false)}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           const d = new FormData(e.currentTarget);
           run(async () => {
-            const r = await api(
+            const r = await request(
               "/auth/" + (register ? "register" : "login"),
               "POST",
               Object.fromEntries(d),
@@ -47,7 +45,14 @@ export function AuthDialog({
         <h2 id="auth-title">
           {register ? "Make yourself at home." : "Welcome back."}
         </h2>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p role="alert">
+            {error}
+            <button type="button" onClick={retry}>
+              Retry operation
+            </button>
+          </p>
+        )}
         {register && (
           <label>
             Display name
@@ -68,13 +73,13 @@ export function AuthDialog({
             required
           />
         </label>
-        <button className="primary" disabled={loading}>
+        <button className="primary" disabled={loading || busy}>
           {register ? "Create account" : "Sign in"}
         </button>
         <button type="button" onClick={() => setRegister(!register)}>
           {register ? "Already have an account?" : "Create an account"}
         </button>
       </form>
-    </dialog>
+    </Modal>
   );
 }

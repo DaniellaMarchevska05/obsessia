@@ -1,18 +1,19 @@
+import { useEffect, useState, type ComponentProps } from "react";
+import { Modal } from "./Modal";
+import { useRequests, useOperation } from "./requests";
+import { StaleRequest, type Taste } from "./api";
 import type { Dispatch, SetStateAction } from "react";
-import { api, type Title, type Entry, type Collection, type User } from "./api";
+import { type Title, type Entry, type Collection, type User } from "./api";
 import { Cover } from "./Cover";
-type Run = (fn: () => Promise<void>) => Promise<void>;
-export function TitleDialog({
+function TitleEditor({
   setAuth,
   selected,
   setSelected,
   user,
   entries,
   collections,
-  run,
   setNotice,
   setReload,
-  error,
   loading,
 }: {
   setAuth: Dispatch<SetStateAction<boolean>>;
@@ -21,14 +22,14 @@ export function TitleDialog({
   user: User | null;
   entries: Entry[];
   collections: Collection[];
-  run: Run;
   setNotice: Dispatch<SetStateAction<string>>;
   setReload: Dispatch<SetStateAction<number>>;
-  error: string;
   loading: boolean;
 }) {
+  const request = useRequests();
+  const { run, error, busy, retry } = useOperation();
   return (
-    <dialog open aria-modal="true" aria-labelledby="title-title">
+    <>
       <button
         className="close"
         aria-label="Close title"
@@ -61,20 +62,23 @@ export function TitleDialog({
           ))}
         </div>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert">
+          {error}
+          <button type="button" onClick={retry}>
+            Retry operation
+          </button>
+        </p>
+      )}
       {user ? (
         <>
           <form
-            key={
-              selected.id +
-              JSON.stringify(entries.find((e) => e.title.id === selected.id))
-            }
             className="entryform"
             onSubmit={(e) => {
               e.preventDefault();
               const d = new FormData(e.currentTarget);
               run(async () => {
-                await api(
+                await request(
                   "/library/" + encodeURIComponent(selected.id),
                   "PUT",
                   {
@@ -139,14 +143,14 @@ export function TitleDialog({
               />
               Favorite
             </label>
-            <button className="primary" disabled={loading}>
+            <button className="primary" disabled={loading || busy}>
               Save reading
             </button>
             <button
               type="button"
               onClick={() =>
                 run(async () => {
-                  await api(
+                  await request(
                     "/library/" + encodeURIComponent(selected.id),
                     "DELETE",
                   );
@@ -165,7 +169,7 @@ export function TitleDialog({
               onChange={(e) => {
                 if (e.target.value)
                   run(async () => {
-                    await api(
+                    await request(
                       `/collections/${e.target.value}/titles/${encodeURIComponent(selected.id)}`,
                       "PUT",
                     );
@@ -188,7 +192,7 @@ export function TitleDialog({
                 key={signal}
                 onClick={() =>
                   run(async () => {
-                    await api("/feedback", "POST", {
+                    await request("/feedback", "POST", {
                       title_id: selected.id,
                       signal,
                     });
@@ -213,6 +217,87 @@ export function TitleDialog({
           Sign in to save this story
         </button>
       )}
-    </dialog>
+    </>
+  );
+}
+
+type Props = Omit<
+  ComponentProps<typeof TitleEditor>,
+  "entries" | "collections"
+> & { taste: Taste };
+export function TitleDialog(props: Props) {
+  const request = useRequests();
+  const [data, setData] = useState<{
+      title: Title;
+      entries: Entry[];
+      collections: Collection[];
+    } | null>(null),
+    [error, setError] = useState(""),
+    [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setData(null);
+    setError("");
+    const load = async () => {
+      const title = await request<Title>(
+        "/catalog/" +
+          encodeURIComponent(props.selected.id) +
+          "?" +
+          new URLSearchParams({
+            allow_unknown: String(props.taste.allow_unknown),
+            allow_adult: String(props.taste.allow_adult),
+          }),
+      );
+      if (title.id !== props.selected.id)
+        throw Error("The catalog returned a different title. Please retry.");
+      const [library, collections] = props.user
+        ? await Promise.all([request("/library"), request("/collections")])
+        : [{ items: [] }, { items: [] }];
+      if (active)
+        setData({
+          title,
+          entries: library.items,
+          collections: collections.items,
+        });
+    };
+    load().catch((e) => {
+      if (active && !(e instanceof StaleRequest)) setError(e.message);
+    });
+    return () => {
+      active = false;
+    };
+  }, [retry]);
+  return (
+    <Modal labelledBy="title-title" onClose={() => props.setSelected(null)}>
+      {data ? (
+        <TitleEditor
+          {...props}
+          selected={data.title}
+          entries={data.entries}
+          collections={data.collections}
+        />
+      ) : (
+        <>
+          <button
+            className="close"
+            aria-label="Close title"
+            onClick={() => props.setSelected(null)}
+          >
+            ×
+          </button>
+          <h2 id="title-title">Story details</h2>
+          {error ? (
+            <p role="alert">
+              {error}
+              <button onClick={() => setRetry((x) => x + 1)}>
+                Retry details
+              </button>
+            </p>
+          ) : (
+            <p role="status">Loading title and saved reading…</p>
+          )}
+        </>
+      )}
+    </Modal>
   );
 }

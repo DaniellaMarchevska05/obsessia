@@ -149,3 +149,51 @@ test("OCR availability is independent of visual identification", async ({
     page.getByText("Visual identification: Unavailable on this server."),
   ).toBeVisible();
 });
+
+test("account sign out is accessible in the topbar and clears private access", async ({
+  page,
+}) => {
+  await page.route("**/api/auth/me", (r) =>
+    r.fulfill({
+      json: {
+        user: {
+          id: "fixture-user",
+          email: "fixture@example.test",
+          display_name: "Fixture reader",
+        },
+      },
+    }),
+  );
+  await page.route("**/api/taste", (r) =>
+    r.fulfill({
+      json: {
+        preferred_genres: [],
+        preferred_tropes: [],
+        disliked_tropes: [],
+        preferred_settings: [],
+        preferred_archetypes: [],
+        dealbreakers: [],
+        allow_adult: false,
+        allow_unknown: false,
+        spoiler_safe: true,
+        novelty_weight: 0.25,
+      },
+    }),
+  );
+  await page.route("**/api/auth/logout", (r) =>
+    r.fulfill({ json: { ok: true } }),
+  );
+  await page.reload();
+  const signout = page
+    .locator(".topbar")
+    .getByRole("button", { name: "Sign out", exact: true });
+  await expect(signout).toBeVisible();
+  await expect(signout).toBeEnabled();
+  await signout.click();
+  await expect(
+    page.locator(".topbar").getByRole("button", { name: "Sign in" }),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "My library", exact: false }).click();
+  await expect(page.getByText("A room of your own.")).toBeVisible();
+});
