@@ -31,7 +31,7 @@ Reference screenshots are local inspection artifacts in the ignored `.runtime/` 
 
 Use a compact top bar, one sans-serif family, neutral light surfaces and a restrained red accent. Keep titles readable, card spacing consistent and controls close to their results. Shelf labels must describe the data actually fetched; do not invent popularity, freshness dates, recommendation percentages or social proof. Preserve source attribution and all auth, input, content and session protections.
 
-Default unknown/adult restrictions remain opt-in. The empty initial catalog should explain the missing content classification and expose the relevant choice rather than showing denied artwork. Extra shelves use bounded existing catalog endpoints and must cancel/ignore obsolete responses when permissions or sessions change.
+First-visit correction: new web visitors include unrated titles while known adult content stays off. Missing classification is disclosed without blocking the whole catalog. Saved exclusions remain authoritative; an intentionally restricted empty catalog explains the active filters. The earlier redesign's default-hidden unknown policy is superseded by this correction. Extra shelves use bounded existing catalog endpoints and must cancel/ignore obsolete responses when permissions or sessions change.
 
 ## Validation
 

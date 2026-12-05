@@ -1,7 +1,12 @@
-import { CatalogShelves } from "./CatalogShelves";
+import { CatalogShelves, editorialShelves } from "./CatalogShelves";
 import { DiscoveryPage } from "./DiscoveryPage";
 import { Modal } from "./Modal";
-import { invalidateSession, StaleRequest } from "./api";
+import {
+  invalidateSession,
+  StaleRequest,
+  ApiError,
+  sessionVersion,
+} from "./api";
 import { useOperation } from "./requests";
 import { TitleDialog } from "./TitleDialog";
 import { AuthDialog } from "./AuthDialog";
@@ -32,6 +37,10 @@ const pages = [
 function App() {
   const [page, setPage] = useState("Explore"),
     [user, setUser] = useState<any>(null),
+    [authReady, setAuthReady] = useState(false),
+    [bootstrapError, setBootstrapError] = useState(""),
+    [bootstrapReload, setBootstrapReload] = useState(0),
+    [tasteOwner, setTasteOwner] = useState<string | null>(null),
     [auth, setAuth] = useState(false),
     [register, setRegister] = useState(false),
     [error, setError] = useState(""),
@@ -39,6 +48,7 @@ function App() {
     [loading, setLoading] = useState(false),
     [titles, setTitles] = useState<Title[]>([]),
     [catalogOwner, setCatalogOwner] = useState(""),
+    [shelf, setShelf] = useState(""),
     [category, setCategory] = useState("all"),
     [gems, setGems] = useState(false),
     [query, setQuery] = useState(""),
@@ -69,11 +79,23 @@ function App() {
     setNotice("");
     await operate(fn);
   };
+  const owner = user?.id || "anonymous";
+  const hydrated = authReady && tasteReady && tasteOwner === owner;
+  const home =
+    page === "Explore" &&
+    view === "browse" &&
+    category === "all" &&
+    !gems &&
+    !search &&
+    !expanded &&
+    !shelf;
+  const shelfName = editorialShelves.find((s) => s.id === shelf)?.name;
   const catalogKey = JSON.stringify([
     user?.id,
     taste.allow_unknown,
     taste.allow_adult,
     search,
+    shelf,
     category,
     gems,
     view,
@@ -83,9 +105,35 @@ function App() {
       setError(e instanceof Error ? e.message : "Request failed.");
   };
   useEffect(() => {
+    let active = true;
+    const generation = sessionVersion();
+    setBootstrapError("");
     api("/auth/me")
-      .then((x) => setUser(x.user))
-      .catch(() => {});
+      .then((x) => {
+        if (!x?.user?.id) throw Error("Invalid session response");
+        if (active && generation === sessionVersion()) {
+          setUser(x.user);
+          setAuthReady(true);
+        }
+      })
+      .catch((e) => {
+        if (
+          !active ||
+          generation !== sessionVersion() ||
+          e instanceof StaleRequest
+        )
+          return;
+        if (e instanceof ApiError && e.status === 401) setAuthReady(true);
+        else
+          setBootstrapError(
+            "Could not check your session. Retry to load your catalog.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [bootstrapReload]);
+  useEffect(() => {
     api("/capabilities")
       .then(setCaps)
       .catch(() => {});
@@ -93,6 +141,7 @@ function App() {
   useEffect(() => {
     let active = true;
     setTasteReady(false);
+    setTasteOwner(null);
     setTasteError("");
     const controller = new AbortController();
     if (user)
@@ -100,6 +149,7 @@ function App() {
         .then((value) => {
           if (active) {
             setTaste(value);
+            setTasteOwner(user.id);
             setTasteReady(true);
           }
         })
@@ -111,6 +161,7 @@ function App() {
         });
     else {
       setTaste(defaultTaste);
+      setTasteOwner("anonymous");
       setTasteReady(true);
     }
     return () => {
@@ -122,9 +173,14 @@ function App() {
     let active = true;
     setError("");
     setLoading(true);
+    if (!hydrated) return;
+    if (home) {
+      setLoading(false);
+      return;
+    }
     let path =
       page === "Explore"
-        ? `/${view === "for-you" ? "recommendations" : "catalog"}?${new URLSearchParams({ query: search, category, hidden_gems: String(gems), allow_unknown: String(taste.allow_unknown), allow_adult: String(taste.allow_adult), limit: "24" })}`
+        ? `/${view === "for-you" ? "recommendations" : "catalog"}?${new URLSearchParams({ ...(view === "browse" && shelf ? { shelf } : { query: search, category, hidden_gems: String(gems) }), allow_unknown: String(taste.allow_unknown), allow_adult: String(taste.allow_adult), limit: "24" })}`
         : page === "My library"
           ? "/library"
           : page === "Collections"
@@ -163,8 +219,11 @@ function App() {
       active = false;
     };
   }, [
+    hydrated,
+    home,
     page,
     search,
+    shelf,
     category,
     gems,
     taste.allow_unknown,
@@ -185,6 +244,7 @@ function App() {
     setAuth(false);
     setRegister(false);
     setQuery("");
+    setShelf("");
     setSearch("");
     setWarnings([]);
     setView("browse");
@@ -201,9 +261,14 @@ function App() {
   }, []);
   const signOut = () => {
     invalidateSession();
+    const generation = sessionVersion();
+    setAuthReady(false);
+    setBootstrapError("");
     clearPrivate();
     run(async () => {
       await api("/auth/logout", "POST");
+      if (generation !== sessionVersion()) return;
+      setAuthReady(true);
       setNotice("You are signed out.");
     });
   };
@@ -211,6 +276,8 @@ function App() {
     invalidateSession();
     clearPrivate();
     setUser(next);
+    setAuthReady(true);
+    setBootstrapError("");
   };
   const tasteDraft = useRef(taste);
   tasteDraft.current = taste;
@@ -233,17 +300,6 @@ function App() {
     setNotice("");
     setSelected(null);
   };
-  const recentTitles = [
-    ...titles.filter((title) => Boolean(title.cover_url)),
-    ...titles.filter((title) => !title.cover_url),
-  ].slice(0, 7);
-  const home =
-    page === "Explore" &&
-    view === "browse" &&
-    category === "all" &&
-    !gems &&
-    !search &&
-    !expanded;
   const protectedPage = !user && !["Explore", "Find a story"].includes(page);
   const cards = (list: Title[]) => (
     <StoryGrid
@@ -265,6 +321,7 @@ function App() {
             navigate("Explore");
             setCategory("all");
             setGems(false);
+            setShelf("");
             setSearch("");
             setExpanded(false);
           }}
@@ -295,18 +352,54 @@ function App() {
           <button onClick={() => setAuth(true)}>Sign in</button>
         )}
       </header>
-      <main id="main" className={page === "Explore" ? "explore" : undefined}>
+      <main
+        tabIndex={-1}
+        id="main"
+        className={page === "Explore" ? "explore" : undefined}
+      >
         <div className="pagehead">
           <h1>
             {page === "Explore"
-              ? category === "all"
-                ? "Discover manga"
-                : category === "bl"
-                  ? "Boys’ love"
-                  : category[0].toUpperCase() + category.slice(1)
+              ? shelfName ||
+                (category === "all"
+                  ? "Discover manga"
+                  : category === "bl"
+                    ? "Boys’ love"
+                    : category[0].toUpperCase() + category.slice(1))
               : page}
           </h1>
+          {page === "Explore" && (
+            <div className="tabs">
+              <button
+                aria-pressed={view === "browse"}
+                onClick={() => {
+                  setView("browse");
+                  setShelf("");
+                  setExpanded(false);
+                }}
+              >
+                Browse
+              </button>
+              <button
+                aria-pressed={view === "for-you"}
+                onClick={() => {
+                  setView("for-you");
+                  setShelf("");
+                }}
+              >
+                For you
+              </button>
+            </div>
+          )}
         </div>
+        {bootstrapError && (
+          <p role="alert">
+            {bootstrapError}
+            <button onClick={() => setBootstrapReload((x) => x + 1)}>
+              Retry session
+            </button>
+          </p>
+        )}
         {tasteError && (
           <p role="alert" className="message error">
             {tasteError}{" "}
@@ -344,19 +437,38 @@ function App() {
           <>
             {page === "Explore" && (
               <>
-                <div className="tabs">
+                {shelf && (
                   <button
-                    aria-pressed={view === "browse"}
-                    onClick={() => setView("browse")}
+                    className="back-to-browse"
+                    onClick={() => {
+                      setShelf("");
+                      setExpanded(false);
+                    }}
                   >
-                    Browse
+                    Back to browse
                   </button>
-                  <button
-                    aria-pressed={view === "for-you"}
-                    onClick={() => setView("for-you")}
+                )}
+                <div className="catalog-tools">
+                  <form
+                    className="search"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      setView("browse");
+                      setShelf("");
+                      const submitted = query.trim();
+                      setQuery(submitted);
+                      setSearch(submitted);
+                      setExpanded(false);
+                    }}
                   >
-                    For you
-                  </button>
+                    <input
+                      aria-label="Search titles"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Search by title…"
+                    />
+                    <button type="submit">Search</button>
+                  </form>
                 </div>
                 {view === "for-you" && (
                   <p>
@@ -365,29 +477,16 @@ function App() {
                       : "Sign in to personalize recommendations. These use default content preferences."}
                   </p>
                 )}
-                <form
-                  className="search"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    setView("browse");
-                    setSearch(query);
-                  }}
-                >
-                  <input
-                    aria-label="Search titles"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search by title…"
-                  />
-                  <button type="submit">Search</button>
-                </form>
                 <div className="toolbar">
                   <div className="tabs">
                     {["all", "bl", "manga", "manhwa", "manhua"].map((c) => (
                       <button
                         key={c}
                         aria-pressed={category === c}
-                        onClick={() => setCategory(c)}
+                        onClick={() => {
+                          setShelf("");
+                          setCategory(c);
+                        }}
                       >
                         {c === "all"
                           ? "All stories"
@@ -397,14 +496,24 @@ function App() {
                       </button>
                     ))}
                   </div>
-                  <button aria-pressed={gems} onClick={() => setGems(!gems)}>
+                  <button
+                    aria-pressed={gems}
+                    onClick={() => {
+                      setShelf("");
+                      setGems(!gems);
+                    }}
+                  >
                     Hidden gems
                   </button>
                   <button
+                    aria-label="Content controls"
                     aria-expanded={controls}
                     onClick={() => setControls(!controls)}
                   >
                     Content controls
+                    {hydrated && taste.allow_unknown
+                      ? " · Unrated included"
+                      : ""}
                   </button>
                 </div>
                 {controls && (
@@ -434,7 +543,7 @@ function App() {
                         <input
                           type="checkbox"
                           checked={taste[k]}
-                          disabled={!tasteReady}
+                          disabled={!hydrated}
                           onChange={(e) => {
                             updateContent(k, e.target.checked);
                           }}
@@ -446,73 +555,67 @@ function App() {
                     ))}
                   </section>
                 )}
-                <div className="sectiontitle">
-                  <h2>
-                    {home
-                      ? "Recent additions"
-                      : gems
-                        ? "Hidden gems"
-                        : view === "for-you"
-                          ? "Recommended for you"
-                          : "Catalog results"}
-                  </h2>
-                  {home ? (
-                    <button onClick={() => setExpanded(true)}>
-                      View all <span className="sr-only">Recent additions</span>
-                    </button>
-                  ) : (
-                    <span>{titles.length} titles</span>
-                  )}
-                </div>
-                {!loading && !titles.length && (
-                  <section className="empty">
-                    <h2>Choose what appears in your catalog</h2>
-                    <p>
-                      {taste.allow_unknown
-                        ? "No stories found. Try another search, or return when the catalog is available."
-                        : "Unrated stories are tucked away by default. Many catalog titles have no verified content rating; you can choose to include them."}
-                    </p>
-                    <button onClick={() => setControls(true)}>
-                      Review content controls
-                    </button>
+                {!home && (
+                  <section aria-label={shelfName || "Catalog results"}>
+                    <div
+                      className={`sectiontitle${shelf ? " focused-shelf-count" : ""}`}
+                    >
+                      {!shelf && (
+                        <h2>
+                          {gems
+                            ? "Hidden gems"
+                            : view === "for-you"
+                              ? "Recommended for you"
+                              : shelfName || "Catalog results"}
+                        </h2>
+                      )}
+                      <span>{titles.length} titles</span>
+                    </div>
+                    {!loading && !titles.length && (
+                      <section className="empty">
+                        <h2>Choose what appears in your catalog</h2>
+                        <p>
+                          {taste.allow_unknown
+                            ? "No stories found. Try another search, or return when the catalog is available."
+                            : "Your current filters hide unrated titles. Many catalog titles have no verified content rating; you can choose to include them."}
+                        </p>
+                        <button onClick={() => setControls(true)}>
+                          Review content controls
+                        </button>
+                      </section>
+                    )}
+                    {hydrated &&
+                      !loading &&
+                      catalogOwner === catalogKey &&
+                      cards(titles)}
+                    {warnings.length > 0 && (
+                      <details className="catalog-notes">
+                        <summary>Catalog notes ({warnings.length})</summary>
+                        <ul>
+                          {warnings.map((warning, index) => (
+                            <li key={index}>{warning}</li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
                   </section>
                 )}
-                {!loading && catalogOwner === catalogKey && (
-                  <div className={home ? "shelf-track" : ""}>
-                    {cards(home ? recentTitles : titles)}
-                  </div>
+                {home && hydrated && (
+                  <CatalogShelves
+                    key={[
+                      user?.id,
+                      taste.allow_unknown,
+                      taste.allow_adult,
+                    ].join(":")}
+                    taste={taste}
+                    onSelect={setSelected}
+                    onControls={() => setControls(true)}
+                    onView={(id) => {
+                      setShelf(id);
+                      setExpanded(true);
+                    }}
+                  />
                 )}
-                {warnings.length > 0 && (
-                  <details className="catalog-notes">
-                    <summary>Catalog notes ({warnings.length})</summary>
-                    <ul>
-                      {warnings.map((warning, index) => (
-                        <li key={index}>{warning}</li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-                {home &&
-                  !loading &&
-                  catalogOwner === catalogKey &&
-                  titles.length > 0 && (
-                    <CatalogShelves
-                      recentIds={recentTitles.map((title) => title.id)}
-                      key={[
-                        user?.id,
-                        taste.allow_unknown,
-                        taste.allow_adult,
-                      ].join(":")}
-                      taste={taste}
-                      onSelect={setSelected}
-                      onControls={() => setControls(true)}
-                      onView={(category, gems) => {
-                        setCategory(category);
-                        setGems(gems);
-                        setExpanded(true);
-                      }}
-                    />
-                  )}
               </>
             )}
             <div hidden={page !== "Find a story"}>
@@ -571,7 +674,14 @@ function App() {
           <button onClick={() => setLegal("Terms")}>Terms</button>Obsessia ·
           Manga, manhwa and manhua.
           <span>
-            Catalog and covers supplied by their attributed providers.
+            Metadata:{" "}
+            <a
+              href="https://www.mangaupdates.com/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              MangaUpdates
+            </a>
           </span>
         </footer>
       </main>
@@ -598,10 +708,10 @@ function App() {
           setRegister={setRegister}
           setUser={acceptUser}
           setAuth={setAuth}
-          loading={mutating || loading}
+          loading={mutating}
         />
       )}
-      {selected && (
+      {selected && hydrated && (
         <TitleDialog
           key={
             selected.id +

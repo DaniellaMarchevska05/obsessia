@@ -45,7 +45,7 @@ export const defaultTaste: Taste = {
   preferred_archetypes: [],
   dealbreakers: [],
   allow_adult: false,
-  allow_unknown: false,
+  allow_unknown: true,
   spoiler_safe: true,
   novelty_weight: 0.25,
 };

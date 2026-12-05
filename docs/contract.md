@@ -9,6 +9,7 @@ Cookie authentication (HttpOnly, SameSite=Lax), passwords hashed with scrypt or 
 - `GET /health` health/readiness summary.
 - `POST /auth/register`, `/auth/login`: `{email,password,display_name?}` → `{user:{id,email,display_name}}`; `POST /auth/logout`; `GET /auth/me` → same user shape.
 - `GET /catalog?query=&category=all|bl|manga|manhwa|manhua&hidden_gems=false&limit=24` → CatalogResult. Public, works before login.
+- Editorial browsing uses `GET /catalog?shelf=shoujo|bl|historical-romance|josei-romance|fantasy-adventure`. Shelf IDs select fixed provider-backed genre cohorts and popularity ordering; they cannot combine with a nonempty `query`, a non-`all` category or `hidden_gems=true` (422). Optional content controls remain effective. The API filters the bounded candidate pool before limiting visible results.
 - `GET /catalog/{id}` → Title. IDs opaque `mu:123`; URL encode IDs.
 - `GET /library` → `{items:[{title:Title,status,progress,rating,favorite,updated_at}]}`.
 - `PUT /library/{id}`: `{status:reading|completed|on_hold|dropped|wishlist,progress:0,rating:null|1..10,favorite:false}` → saved entry. `DELETE /library/{id}`.
@@ -23,9 +24,11 @@ Cookie authentication (HttpOnly, SameSite=Lax), passwords hashed with scrypt or 
 
 ## Shared domain (`backend/app/domain.py`, lead owned)
 
-Title: `id`, `title`, `alternative_titles:string[]`, `description:string`, `cover_url:string|null`, `kind:string`, `year:int|null`, `genres:string[]`, `tropes:string[]`, `content_rating:safe|suggestive|erotica|explicit|unknown`, `rating:number|null`, `rating_votes:int|null`, `status:string|null`, `sources:Source[]` where Source has `provider,id,url,attribution`. Description is upstream synopsis and must not be used by default in spoilersafe explanation. Unknown ratings excluded unless profile explicitly permits.
+Title: `id`, `title`, `alternative_titles:string[]`, `description:string`, `cover_url:string|null`, `kind:string`, `year:int|null`, `genres:string[]`, `tropes:string[]`, `content_rating:safe|suggestive|erotica|explicit|unknown`, `rating:number|null`, `rating_votes:int|null`, `status:string|null`, `sources:Source[]` where Source has `provider,id,url,attribution`. Description is upstream synopsis and must not be used by default in spoilersafe explanation. Unknown ratings remain unknown, never inferred safe merely from missing adult tags. Visibility follows the effective profile.
 
 TasteProfile: `preferred_genres:string[]`, `preferred_tropes:string[]`, `disliked_tropes:string[]`, `preferred_settings:string[]`, `preferred_archetypes:string[]`, `dealbreakers:string[]`, `allow_adult:bool=false`, `allow_unknown:bool=false`, `spoiler_safe:bool=true`, `novelty_weight:float=0.25` [0,1].
+
+**Web browsing defaults:** anonymous visitors and accounts without a saved taste record use `allow_unknown=true`, `allow_adult=false`. This makes the real catalog available on first visit despite MangaUpdates lacking authoritative age ratings. The UI identifies unrated inclusion and exposes a separate control to hide it. Saved restrictions remain authoritative; an existing saved record missing `allow_unknown` uses the conservative domain default above. Partial preference writes and direct ranking calls also retain that domain default. Do not silently migrate saved choices. Resolve authentication and the current account's taste before requesting or rendering its catalog; an authentication lookup failure is not proof of an anonymous visitor.
 
 CatalogResult: `items:Title[]`, `warnings:string[]`, `sources:string[]`, `has_more:bool`.
 Recommendation: `title:Title`, `score:float`, `reasons:string[]`, `signals:dict[str,float]`, `cautions:string[]`.
@@ -34,6 +37,7 @@ DiscoveryResult: `message:string`, `items:Recommendation[]`, `warnings:string[]`
 ## Integration seam (AI agent owns)
 
 - `from app.catalog.service import CatalogService`; constructor no required arguments, reads env. Async `search(query="",category="all",hidden_gems=False,limit=24) -> CatalogResult`, `get(title_id:str) -> Title|None`, `close()`.
+- `CatalogService.editorial(shelf_id:str,limit=24) -> CatalogResult` is the fixed editorial-shelf seam. Invalid IDs raise `ValueError`; the API rejects them through its whitelist. Metadata retains original source attribution even when the presentation uses a compact linked provider credit.
 - `from app.ai.ranking import rank_titles`; pure `rank_titles(titles:list[Title], profile:TasteProfile, feedback:dict[str,str]|None=None, hidden_gems:bool=False, limit:int=24) -> list[Recommendation]`.
 - `from app.ai.workflow import DiscoveryEngine`; constructor `DiscoveryEngine(catalog:CatalogService)`; async `run(query:str,profile:TasteProfile,mode:str="conversation",thread_id:str|None=None,history:list[dict]|None=None) -> DiscoveryResult`; async `identify_image(image:bytes,mime_type:str,query:str,profile:TasteProfile) -> DiscoveryResult`.
 - `from app.observability import configure_observability, instrument_app`; optional hooks, lead owns. Catalog/AI may use standard OTEL spans/logging; never log raw prompts, uploaded bytes or secrets.
@@ -46,4 +50,4 @@ Lead owns `pyproject.toml` and lockfile. Send additions before installing. Initi
 
 ## Product direction
 
-Editorial reading room: ink/ivory surfaces, deep berry accent, distinctive large typography, cover-led grid with real attributed provider covers (not bundled or claimed licensed), elegant book-like typographic fallback. Persistent left navigation on desktop and compact mobile nav. First-class BL discovery, nuanced search, hidden gems, library, visual collections and taste/DNA. Honest empty/loading/error/auth-required states. All visible controls work. Responsive at 390,768,1024,1440. Respect reduced motion and keyboard access. No fake percentage badges, fake user activity, invented titles, or generic analytics dashboard.
+Cover-focused AniList/Lezhin direction: white/slate surfaces, red accent, DM Sans, compact top navigation and clear shelves with real attributed provider covers (not bundled or claimed licensed). Follow `docs/design-system.md`. First-class BL discovery, nuanced search, hidden gems, library, visual collections and taste/DNA. Honest empty/loading/error/auth-required states. All visible controls work. Responsive at 390,768,1024,1440. Respect reduced motion and keyboard access. No fake percentage badges, fake user activity, invented titles, or generic analytics dashboard.

@@ -56,7 +56,9 @@ function TitleEditor({
                 target="_blank"
                 rel="noreferrer"
               >
-                {s.attribution || s.provider}
+                {s.provider.toLowerCase() === "mangaupdates"
+                  ? "MangaUpdates"
+                  : s.provider}
               </a>
             </p>
           ))}
@@ -105,7 +107,11 @@ function TitleEditor({
               >
                 {["wishlist", "reading", "completed", "on_hold", "dropped"].map(
                   (s) => (
-                    <option key={s}>{s}</option>
+                    <option key={s} value={s}>
+                      {s === "on_hold"
+                        ? "On hold"
+                        : s[0].toUpperCase() + s.slice(1)}
+                    </option>
                   ),
                 )}
               </select>
@@ -143,24 +149,26 @@ function TitleEditor({
               />
               Favorite
             </label>
-            <button className="primary" disabled={loading || busy}>
-              Save reading
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                run(async () => {
-                  await request(
-                    "/library/" + encodeURIComponent(selected.id),
-                    "DELETE",
-                  );
-                  setSelected(null);
-                  setReload((x) => x + 1);
-                })
-              }
-            >
-              Remove from library
-            </button>
+            <div className="form-actions">
+              <button className="primary" disabled={loading || busy}>
+                Save reading
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  run(async () => {
+                    await request(
+                      "/library/" + encodeURIComponent(selected.id),
+                      "DELETE",
+                    );
+                    setSelected(null);
+                    setReload((x) => x + 1);
+                  })
+                }
+              >
+                Remove from library
+              </button>
+            </div>
           </form>
           <label>
             Add to collection

@@ -58,14 +58,24 @@ export function TastePage({
         ] as const
       ).map((k) => (
         <label key={k}>
-          {k.replaceAll("_", " ")}
+          {
+            {
+              preferred_genres: "Preferred genres",
+              preferred_tropes: "Preferred tropes",
+              disliked_tropes: "Disliked tropes",
+              preferred_settings: "Preferred settings",
+              preferred_archetypes: "Preferred character types",
+              dealbreakers: "Dealbreakers",
+            }[k]
+          }
           <input
+            aria-describedby={`hint-${k}`}
             value={taste[k].join(",")}
             onChange={(e) =>
               setTaste({ ...taste, [k]: e.target.value.split(",") })
             }
           />
-          <small>Separate choices with commas.</small>
+          <small id={`hint-${k}`}>Separate choices with commas.</small>
         </label>
       ))}
       <fieldset>
@@ -78,12 +88,18 @@ export function TastePage({
                 checked={taste[k]}
                 onChange={(e) => setTaste({ ...taste, [k]: e.target.checked })}
               />
-              {k.replaceAll("_", " ")}
+              {
+                {
+                  allow_adult: "Allow adult content",
+                  allow_unknown: "Allow unknown content ratings",
+                  spoiler_safe: "Avoid spoilers in recommendations",
+                }[k]
+              }
             </label>
           ),
         )}
         <label>
-          Familiar worlds → New territory
+          Discovery variety: familiar to new
           <input
             type="range"
             min="0"

@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 export function Modal({
   children,
+  className,
   labelledBy,
   onClose,
 }: {
   children: ReactNode;
+  className?: string;
   labelledBy: string;
   onClose: () => void;
 }) {
@@ -33,6 +35,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
+      className={className}
       aria-labelledby={labelledBy}
       onKeyDown={(event) => {
         if (event.key !== "Tab") return;

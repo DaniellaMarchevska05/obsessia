@@ -19,18 +19,18 @@ test("unknown content is an explicit choice independent of BL", async ({
   page,
 }) => {
   await expect(
-    page.getByText("Unrated stories are tucked away by default.", {
+    page.getByText("Unrated included", {
       exact: false,
     }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Review content controls" })
+    .getByRole("button", { name: "Content controls", exact: true })
     .first()
     .click();
   const request = page.waitForRequest((r) =>
-    r.url().includes("allow_unknown=true"),
+    r.url().includes("allow_unknown=false"),
   );
-  await page.getByLabel("Include titles with unknown content ratings").check();
+  await page.getByLabel("Include titles with unknown content ratings").uncheck();
   expect((await request).url()).toContain("allow_adult=false");
   await page.getByRole("button", { name: "BL", exact: true }).click();
   await expect(page.getByLabel("Include adult content")).not.toBeChecked();
