@@ -455,7 +455,10 @@ function App() {
                       e.preventDefault();
                       setView("browse");
                       setShelf("");
-                      setSearch(query);
+                      const submitted = query.trim();
+                      setQuery(submitted);
+                      setSearch(submitted);
+                      setExpanded(false);
                     }}
                   >
                     <input

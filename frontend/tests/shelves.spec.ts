@@ -200,3 +200,79 @@ test("title credits use provider names and retain source links with footer metad
   ).toHaveAttribute("href", item.sources[1].url);
   await expect(dialog).not.toContainText("Data provided by");
 });
+
+test("search trims whitespace and clearing a shelf search restores browse without resetting filters", async ({
+  page,
+}) => {
+  const queries: URL[] = [];
+  await page.route("**/api/**", (r) => {
+    const url = new URL(r.request().url());
+    if (url.pathname === "/api/auth/me")
+      return r.fulfill({ status: 401, json: { detail: "Anonymous" } });
+    if (url.pathname === "/api/catalog") queries.push(url);
+    return r.fulfill({
+      json: { items: [title("Search fixture")], warnings: [] },
+    });
+  });
+  await page.goto("/");
+  const search = page.getByLabel("Search titles", { exact: true });
+  const submit = page.getByRole("button", { name: "Search", exact: true });
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await expect(
+      page.getByRole("region", { name: "Shoujo essentials" }),
+    ).toBeVisible();
+    await search.fill("   ");
+    await submit.click();
+    await expect(search).toHaveValue("");
+    await expect(
+      page.getByRole("region", { name: "Shoujo essentials" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "View all Popular BL" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Popular BL",
+    );
+    await search.fill("  moon  ");
+    await submit.click();
+    await expect
+      .poll(() => queries.at(-1)?.searchParams.get("query"))
+      .toBe("moon");
+    expect(queries.at(-1)!.searchParams.has("shelf")).toBe(false);
+    await expect(page.locator(".titlecard")).toHaveCount(1);
+    const resultsPath = test.info().outputPath(`search-results-${width}.png`);
+    await page.screenshot({ path: resultsPath, fullPage: true });
+    await test
+      .info()
+      .attach(`Search results ${width}`, {
+        path: resultsPath,
+        contentType: "image/png",
+      });
+    await search.fill("");
+    await submit.click();
+    await expect(
+      page
+        .getByRole("region", { name: "Shoujo essentials" })
+        .locator(".titlecard"),
+    ).toHaveCount(1);
+    const path = test.info().outputPath(`cleared-search-${width}.png`);
+    await page.screenshot({ path, fullPage: true });
+    await test
+      .info()
+      .attach(`Cleared search ${width}`, { path, contentType: "image/png" });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  await page.getByRole("button", { name: "Manga", exact: true }).click();
+  await page.getByRole("button", { name: "Hidden gems", exact: true }).click();
+  await search.fill("   ");
+  await submit.click();
+  await expect(search).toHaveValue("");
+  await expect
+    .poll(() => queries.at(-1)?.searchParams.get("hidden_gems"))
+    .toBe("true");
+  expect(queries.at(-1)!.searchParams.get("category")).toBe("manga");
+  expect(queries.at(-1)!.searchParams.get("query")).toBe("");
+});

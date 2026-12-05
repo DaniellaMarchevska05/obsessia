@@ -410,7 +410,7 @@ def create_app(database_url=None, catalog=None, discovery=None):
             raise HTTPException(422, "shelf cannot be combined with query, category, or hidden_gems")
         p = await profile(request, allow_unknown, allow_adult)
         result = (
-            await app.state.catalog.editorial(shelf, limit=50)
+            await app.state.catalog.editorial(shelf, limit=200)
             if shelf is not None
             else await app.state.catalog.search(query, category, hidden_gems, limit)
         )

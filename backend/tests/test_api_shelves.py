@@ -57,7 +57,7 @@ def test_editorial_dispatch_filters_before_limit_and_preserves_sources(shelf_cli
     response = c.get("/api/catalog", params={"shelf": shelf, "limit": 2})
     assert response.status_code == 200
     data = response.json()
-    assert catalog.calls == [("editorial", shelf, 50)]
+    assert catalog.calls == [("editorial", shelf, 200)]
     assert [t["id"] for t in data["items"]] == ["unknown", "safe"]
     assert data["has_more"] is True
     assert data["sources"] == ["fixture"] and data["warnings"] == ["Fixture warning"]
@@ -77,6 +77,24 @@ def test_shelf_content_overrides_and_saved_preferences(shelf_client):
     c.headers["Origin"] = "http://localhost:5173"
     assert c.put("/api/taste", json={"allow_unknown": False}).status_code == 200
     assert [t["id"] for t in c.get(path).json()["items"]] == ["safe", "suggestive"]
+
+
+def test_bl_filter_keeps_eligible_candidates_beyond_first_fifty(shelf_client, monkeypatch):
+    c, catalog = shelf_client
+    pool = [
+        Title(id=f"{rating}-{i}", title=f"Synthetic {rating} {i}", content_rating=rating)
+        for rating in ("explicit", "unknown")
+        for i in range(50)
+    ]
+
+    async def editorial(shelf, *, limit):
+        return CatalogResult(items=pool[:limit], has_more=len(pool) > limit)
+
+    monkeypatch.setattr(catalog, "editorial", editorial)
+    data = c.get("/api/catalog?shelf=bl&limit=24").json()
+    assert [t["id"] for t in data["items"]] == [f"unknown-{i}" for i in range(24)]
+    assert data["has_more"] is True
+    assert c.get("/api/catalog?shelf=bl&allow_unknown=false").json()["items"] == []
 
 
 @pytest.mark.parametrize(
@@ -110,4 +128,4 @@ def test_neutral_defaults_and_existing_search_dispatch(shelf_client):
         c.get("/api/catalog?query=fixture&category=manga&hidden_gems=true&limit=7").status_code
         == 200
     )
-    assert catalog.calls == [("editorial", "shoujo", 50), ("search", "fixture", "manga", True, 7)]
+    assert catalog.calls == [("editorial", "shoujo", 200), ("search", "fixture", "manga", True, 7)]

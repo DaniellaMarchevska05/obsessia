@@ -16,6 +16,8 @@ Historical romance additionally excludes Harem, Martial Arts and Shounen tags. A
 
 Each shelf shows up to seven covers. “View all” keeps the same cohort and ordering; “Back to browse” returns to the home shelves. Searching or selecting a normal category exits the shelf view. Independent loading and retry states prevent one failed shelf from blocking the others. Saved content restrictions apply before results are limited, and session/profile readiness still gates requests and artwork.
 
+Follow-up: the API now filters the entire bounded retrieval pool (at most 200 candidates across four existing 50-record BL pages) before applying the visible result limit. This corrects the earlier 50-candidate cutoff noted in the catalog review, which could discard eligible BL titles behind higher-ranked excluded titles. Provider request budgets are unchanged. Search submission also trims surrounding whitespace and clears focused-view expansion, so an empty search restores the home shelves while retaining explicit category and hidden-gem choices.
+
 The repeated “Data provided by MangaUpdates” sentence is removed from title details. A compact linked footer credit and provider-name links in title details preserve visible attribution; original source records remain intact. This follows the credit requirement in the [official API documentation](https://mangaupdates.apidocumentation.com/), without repeating a data-provider sentence throughout the reading experience.
 
 Follow the existing [design system](design-system.md): this is a change to discovery content, not a new marketing page. Keep the compact navigation, cover density, responsive shelf scrolling and shared type/spacing tokens.

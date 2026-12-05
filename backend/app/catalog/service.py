@@ -172,14 +172,15 @@ class CatalogService:
     async def editorial(self, shelf_id: str, limit: int = 24) -> CatalogResult:
         """Popularity-ordered genre candidates; callers apply effective content policy.
 
-        Fixed IDs only, limit 1..50. A cache miss reads at most two pages per
+        Fixed IDs only, limit 1..200 so all four bounded BL pages can reach API policy
+        filtering before display truncation. A cache miss reads at most two pages per
         branch (four for the BL union) through the existing rate-limited MCP.
         Successful pools live for five minutes and concurrent same-shelf calls
         coalesce. No MangaDex fallback can silently replace these genre shelves.
         """
         if shelf_id not in EDITORIAL_SHELVES:
             raise ValueError("Unsupported editorial shelf")
-        limit = max(1, min(int(limit), 50))
+        limit = max(1, min(int(limit), 200))
         if not self.mu.config.configured:
             return CatalogResult(warnings=["Editorial shelves require a MangaUpdates MCP server."])
         with operation("catalog.search", kind="tool"):

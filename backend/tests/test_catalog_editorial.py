@@ -152,6 +152,89 @@ async def test_intersection_cannot_be_fabricated_by_merging_incomplete_snapshots
     assert (await catalog.editorial("historical-romance")).items == []
 
 
+async def test_bl_full_candidates_preserve_eligible_tail_after_cached_small_reads(
+    catalog, monkeypatch
+):
+    from app.ai.ranking import permitted
+    from app.domain import TasteProfile
+
+    calls = []
+
+    async def call(name, args):
+        request = args["request"]
+        calls.append(request)
+        assert name == "discover_series"
+        assert request["per_page"] == 50 and request["page"] == 1
+        if request["genres"] == ["Yaoi"]:
+            return response([record(i, ["Yaoi", "Adult"], 1000 - i) for i in range(1, 51)])
+        assert request["genres"] == ["Shounen Ai"]
+        return response([record(i, ["Shounen Ai"], 1000 - i) for i in range(51, 101)])
+
+    monkeypatch.setattr(catalog.mu, "call", call)
+    profile = TasteProfile(allow_unknown=True, allow_adult=False)
+    for limit in (7, 50):
+        small = await catalog.editorial("bl", limit)
+        assert len(small.items) == limit and small.has_more
+        assert not any(permitted(t, profile) for t in small.items)
+    full = await catalog.editorial("bl", 100)
+    assert len(full.items) == 100 and not full.has_more
+    assert sum(t.content_rating == "explicit" for t in full.items) == 50
+    assert [t.id for t in full.items if permitted(t, profile)] == [
+        f"mu:{i}" for i in range(51, 101)
+    ]
+    # Caller truncation/mutation cannot poison the cached full candidate pool.
+    full.items.clear()
+    assert len((await catalog.editorial("bl", 1000)).items) == 100
+    assert len(calls) == 2  # Exactly one existing 50-record page per branch.
+
+
+async def test_paginated_bl_passes_entire_pool_to_policy_without_extra_requests(
+    catalog, monkeypatch
+):
+    from app.ai.ranking import permitted
+    from app.domain import TasteProfile
+
+    calls = []
+
+    async def call(name, args):
+        request = args["request"]
+        calls.append(request)
+        assert name == "discover_series" and request["per_page"] == 50
+        genre = request["genres"][0]
+        page = request["page"]
+        offset = 0 if genre == "Yaoi" else 100
+        ids = range(1, 50) if page == 1 else range(50, 100)
+        records = [
+            record(
+                offset + i,
+                [genre, "Adult"] if genre == "Yaoi" or i == 1 else [genre],
+                1000 - offset - i,
+            )
+            for i in ids
+        ]
+        if page == 1:
+            # One locally rejected hit triggers the existing second-page fetch.
+            records.append(record(1000 + offset, [], 5000))
+        return response(records, next_page=page + 1)
+
+    monkeypatch.setattr(catalog.mu, "call", call)
+    profile = TasteProfile(allow_unknown=True, allow_adult=False)
+    small = await catalog.editorial("bl", 100)
+    assert len(small.items) == 100
+    assert not any(permitted(t, profile) for t in small.items)
+    full = await catalog.editorial("bl", 200)
+    assert len(full.items) == 198 and full.has_more
+    assert [t.id for t in full.items if permitted(t, profile)] == [
+        f"mu:{i}" for i in range(102, 200)
+    ]
+    assert [(r["genres"][0], r["page"]) for r in calls] == [
+        ("Yaoi", 1),
+        ("Yaoi", 2),
+        ("Shounen Ai", 1),
+        ("Shounen Ai", 2),
+    ]
+
+
 async def test_bounded_empty_pages_and_duplicate_pages(catalog, monkeypatch):
     calls = []
 
