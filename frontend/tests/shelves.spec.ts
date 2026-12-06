@@ -154,7 +154,7 @@ test("shelf failures retry independently and content opt-out removes all denied 
   await expect(page.locator(".cover")).toHaveCount(0);
   for (const [, name] of shelves)
     await expect(page.getByRole("region", { name })).toContainText(
-      "No eligible titles",
+      "No stories on this shelf yet",
     );
 });
 

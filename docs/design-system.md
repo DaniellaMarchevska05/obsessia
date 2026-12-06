@@ -37,6 +37,12 @@ One-pixel borders, focus outlines, image aspect ratios, and optical wordmark tra
 - **Dialogs:** constrain width by task, reserve close-button space, cap height to the viewport, and allow internal scrolling. Title details and legal copy may be wider than authentication.
 - **Feedback:** loading, empty, permission, error and saved states use the same type and spacing rules. Do not invent content to fill empty space.
 
+## Reader-facing language
+
+Keep configuration instructions, provider diagnostics, retrieval mechanics, scoring details and developer notes in documentation and observability, never in the reading interface. Map recognized failures to a short explanation and a useful next action; never display arbitrary server error bodies or warnings. Distinguish an empty search from unavailable results and content restrictions.
+
+Explain recommendations using observed preferences and title facts. Keep content-rating cautions, source links, privacy information and uncertainty about identification. Do not label internal ranking scores as enjoyment percentages. Describe image capabilities as attempts, not guaranteed availability or identification. Use ordinary language for content ratings and alternate titles.
+
 ## Accessibility and responsive acceptance
 
 Use semantic controls, visible keyboard focus, a skip link, accessible names, form autocomplete and correct input types. Text and controls must remain usable with text enlargement and at 320px width. Test at 1440×1000, 768×1024 and 390×844, plus the narrow-screen check. Inspect screenshots, scroll long pages and dialogs, and click each navigation item; a document-width assertion alone cannot detect inaccessible navigation.

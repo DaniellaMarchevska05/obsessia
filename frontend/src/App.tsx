@@ -1,3 +1,4 @@
+import { catalogNotice } from "./readerNotices";
 import { CatalogShelves, editorialShelves } from "./CatalogShelves";
 import { DiscoveryPage } from "./DiscoveryPage";
 import { Modal } from "./Modal";
@@ -58,7 +59,7 @@ function App() {
     [tasteReady, setTasteReady] = useState(false),
     [tasteError, setTasteError] = useState(""),
     [tasteReload, setTasteReload] = useState(0),
-    [warnings, setWarnings] = useState<string[]>([]),
+    [catalogMessage, setCatalogMessage] = useState<string | null>(null),
     [selected, setSelected] = useState<Title | null>(null),
     [entries, setEntries] = useState<Entry[]>([]),
     [collections, setCollections] = useState<Collection[]>([]),
@@ -172,6 +173,7 @@ function App() {
   useEffect(() => {
     let active = true;
     setError("");
+    setCatalogMessage(null);
     setLoading(true);
     if (!hydrated) return;
     if (home) {
@@ -203,7 +205,7 @@ function App() {
               : x.items,
           );
           setRecommendations(view === "for-you" ? x.items : []);
-          setWarnings(x.warnings || []);
+          setCatalogMessage(catalogNotice(x.warnings, x.items.length > 0));
         }
         if (page === "My library") setEntries(x.items);
         if (page === "Collections") setCollections(x.items);
@@ -246,7 +248,7 @@ function App() {
     setQuery("");
     setShelf("");
     setSearch("");
-    setWarnings([]);
+    setCatalogMessage(null);
     setView("browse");
     setControls(false);
     setPage("Explore");
@@ -535,8 +537,8 @@ function App() {
                       </p>
                     )}
                     <p>
-                      BL is a category, independent of content ratings. Many
-                      provider records have no verified rating.
+                      BL is separate from adult content. Many stories have no
+                      confirmed content rating.
                     </p>
                     {(["allow_unknown", "allow_adult"] as const).map((k) => (
                       <label key={k}>
@@ -573,30 +575,59 @@ function App() {
                     </div>
                     {!loading && !titles.length && (
                       <section className="empty">
-                        <h2>Choose what appears in your catalog</h2>
+                        <h2>
+                          {error || catalogMessage
+                            ? "Stories are unavailable right now"
+                            : search
+                              ? "No matching stories"
+                              : !taste.allow_unknown
+                                ? "No stories match your content choices"
+                                : "No stories found"}
+                        </h2>
                         <p>
-                          {taste.allow_unknown
-                            ? "No stories found. Try another search, or return when the catalog is available."
-                            : "Your current filters hide unrated titles. Many catalog titles have no verified content rating; you can choose to include them."}
+                          {error || catalogMessage
+                            ? "Please try loading these stories again."
+                            : search
+                              ? "Try another title or adjust your content choices."
+                              : !taste.allow_unknown
+                                ? "Your choices hide unrated stories. You can include them using content controls."
+                                : "Try another category or return to browse."}
                         </p>
-                        <button onClick={() => setControls(true)}>
-                          Review content controls
-                        </button>
+                        {error || catalogMessage ? (
+                          <button onClick={() => setReload((x) => x + 1)}>
+                            Try again
+                          </button>
+                        ) : (
+                          <>
+                            {search && (
+                              <button
+                                onClick={() => {
+                                  setQuery("");
+                                  setSearch("");
+                                  setExpanded(false);
+                                }}
+                              >
+                                Clear search
+                              </button>
+                            )}
+                            <button onClick={() => setControls(true)}>
+                              Review content controls
+                            </button>
+                          </>
+                        )}
                       </section>
                     )}
                     {hydrated &&
                       !loading &&
                       catalogOwner === catalogKey &&
                       cards(titles)}
-                    {warnings.length > 0 && (
-                      <details className="catalog-notes">
-                        <summary>Catalog notes ({warnings.length})</summary>
-                        <ul>
-                          {warnings.map((warning, index) => (
-                            <li key={index}>{warning}</li>
-                          ))}
-                        </ul>
-                      </details>
+                    {catalogMessage && (
+                      <p role="status">
+                        {catalogMessage}{" "}
+                        <button onClick={() => setReload((x) => x + 1)}>
+                          Try loading stories again
+                        </button>
+                      </p>
                     )}
                   </section>
                 )}
@@ -674,7 +705,6 @@ function App() {
           <button onClick={() => setLegal("Terms")}>Terms</button>Obsessia ·
           Manga, manhwa and manhua.
           <span>
-            Metadata:{" "}
             <a
               href="https://www.mangaupdates.com/"
               target="_blank"

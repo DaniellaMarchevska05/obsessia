@@ -1,3 +1,4 @@
+import { catalogNotice } from "./readerNotices";
 import { useEffect, useState } from "react";
 import { useRequests } from "./requests";
 import { StaleRequest, type Title, type Taste } from "./api";
@@ -18,11 +19,12 @@ function Shelf({
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
     [reload, setReload] = useState(0),
-    [notes, setNotes] = useState<string[]>([]);
+    [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
+    setNotice(null);
     request(
       "/catalog?" +
         new URLSearchParams({
@@ -35,7 +37,7 @@ function Shelf({
       .then((result) => {
         if (active) {
           setItems(result.items);
-          setNotes(result.warnings || []);
+          setNotice(catalogNotice(result.warnings, result.items.length > 0));
         }
       })
       .catch((e) => {
@@ -74,19 +76,19 @@ function Shelf({
             onSelect={props.onSelect}
           />
         </div>
-      ) : (
+      ) : !notice ? (
         <p className="shelf-empty">
-          No eligible titles available.{" "}
+          No stories on this shelf yet{" "}
           <button onClick={props.onControls}>Review content controls</button>
         </p>
-      )}
-      {notes.length > 0 && (
-        <details className="catalog-notes">
-          <summary>{name} catalog notes</summary>
-          {notes.map((n, i) => (
-            <p key={i}>{n}</p>
-          ))}
-        </details>
+      ) : null}
+      {!loading && notice && (
+        <p role="status">
+          {notice}{" "}
+          <button onClick={() => setReload((x) => x + 1)}>
+            Try loading {name} again
+          </button>
+        </p>
       )}
     </section>
   );
