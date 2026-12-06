@@ -11,7 +11,7 @@ function readerReason(reason: string): string | null {
   if (reason === "Not present in the history supplied for this request.")
     return "Something new to your reading history.";
   if (reason === "Already present in your reading or feedback history.")
-    return "From your reading history.";
+    return "This story is already in your library or feedback history.";
   if (
     /rating votes|popularity|ranking|algorithm|discovery boost|provider|score|signal|embedding|configuration/i.test(
       reason,

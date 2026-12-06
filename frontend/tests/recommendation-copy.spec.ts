@@ -65,6 +65,7 @@ test("recommendation reasons and content cautions stay useful without scoring di
                     reasons: [
                       "Matches your genres: Romance.",
                       "Shares themes with your favorites.",
+                      "Already present in your reading or feedback history.",
                       "Provider reports 4 rating votes; lower counts receive a discovery boost.",
                     ],
                     cautions: [
@@ -103,6 +104,10 @@ test("recommendation reasons and content cautions stay useful without scoring di
   await expect(page.locator(".reason")).not.toContainText(
     /Ranking signal|9.123|Provider reports|Popularity evidence/,
   );
+  await expect(
+    page.getByText("This story is already in your library or feedback history."),
+  ).toBeVisible();
+  await expect(page.locator(".reason")).not.toContainText("From your reading history.");
   await capture(page, "recommendation");
   await page.getByRole("button", { name: "Reading DNA", exact: true }).click();
   await expect(page.getByRole("meter")).toHaveAttribute("value", "0.75");
