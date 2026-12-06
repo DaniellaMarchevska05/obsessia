@@ -346,7 +346,7 @@ test("closed detail A cannot replace detail B and restricted detail offers no sa
   );
   await page.getByRole("heading", { name: "B", exact: true }).first().click();
   await expect(page.getByRole("alert")).toContainText(
-    "Unavailable under current content preferences",
+    "This item isn't available.",
   );
   await expect(page.getByRole("button", { name: "Save reading" })).toHaveCount(
     0,
@@ -466,7 +466,7 @@ test("failed logout retry is removed when account B logs in and cannot log B out
     page.getByRole("button", { name: "Retry sign out" }),
   ).toHaveCount(0);
   await expect(
-    page.getByText("Logout unavailable", { exact: false }),
+    page.getByText("Something went wrong. Please try again.", { exact: false }),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "My library", exact: false }).click();
   await expect(page.locator(".account-name")).toHaveText("Reader B");

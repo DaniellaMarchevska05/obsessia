@@ -59,7 +59,7 @@ test("provider failures have a retry state", async ({ page }) => {
   );
   await page.getByRole("button", { name: "Manga", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
-    "Catalog provider is unavailable",
+    "Something went wrong. Please try again.",
   );
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
 });
