@@ -41,10 +41,26 @@ function TitleEditor({
         <Cover title={selected} />
         <div>
           <small>
-            {selected.kind} · {selected.content_rating}
+            {selected.kind} ·{" "}
+            {(
+              {
+                safe: "No mature content flagged",
+                suggestive: "Suggestive content",
+                erotica: "Adult sexual content",
+                explicit: "Explicit adult content",
+                unknown: "Content rating not confirmed",
+              } as Record<string, string>
+            )[selected.content_rating] || "Content rating not confirmed"}
           </small>
           <h2 id="title-title">{selected.title}</h2>
           <p>{selected.genres.join(" · ")}</p>
+          {selected.alternative_titles?.length ? (
+            <p>
+              <small>
+                Also known as: {selected.alternative_titles.join(" · ")}
+              </small>
+            </p>
+          ) : null}
           <details>
             <summary>Read synopsis (may contain spoilers)</summary>
             <p>{selected.description || "No synopsis available."}</p>
@@ -257,7 +273,7 @@ export function TitleDialog(props: Props) {
           }),
       );
       if (title.id !== props.selected.id)
-        throw Error("The catalog returned a different title. Please retry.");
+        throw Error("We could not load this story. Please try again.");
       const [library, collections] = props.user
         ? await Promise.all([request("/library"), request("/collections")])
         : [{ items: [] }, { items: [] }];

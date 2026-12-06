@@ -245,7 +245,9 @@ test("detail verifies ID and waits for saved state before allowing edits", async
     r.fulfill({ json: title("wrong ID") }),
   );
   await page.locator(".titlecard").first().click();
-  await expect(page.getByRole("alert")).toContainText("different title");
+  await expect(page.getByRole("alert")).toContainText(
+    "We could not load this story. Please try again.",
+  );
   await expect(page.getByRole("button", { name: "Save reading" })).toHaveCount(
     0,
   );

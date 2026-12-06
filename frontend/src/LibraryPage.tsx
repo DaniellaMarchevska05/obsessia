@@ -29,9 +29,10 @@ export function LibraryPage({
   const visible = entries.filter(
     (entry) =>
       matchesFilter(entry, filter) &&
-      entry.title.title
-        .toLocaleLowerCase()
-        .includes(query.trim().toLocaleLowerCase()),
+      [entry.title.title, ...(entry.title.alternative_titles || [])].some(
+        (name) =>
+          name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+      ),
   );
   return (
     <>
