@@ -99,7 +99,7 @@ export function TastePage({
           ),
         )}
         <label>
-          Discovery variety: familiar to new
+          Explore familiar or new stories
           <input
             type="range"
             min="0"
@@ -114,7 +114,9 @@ export function TastePage({
             }
           />
         </label>
-        <p>BL preferences do not change your content permissions.</p>
+        <p>
+          BL is separate from adult content. Choose what you want to include.
+        </p>
       </fieldset>
       <button className="primary" disabled={loading || busy}>
         Save my taste

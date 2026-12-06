@@ -100,11 +100,11 @@ test("recommendations preserve grounded reasons and cautions", async ({
     page.getByText("Matches your saved genre preference"),
   ).toBeVisible();
   await expect(
-    page.getByText("Content note: Rating metadata is limited"),
+    page.getByText("Content note: This story has no confirmed content rating."),
   ).toBeVisible();
-  await expect(
-    page.getByText("Ranking signal:", { exact: false }),
-  ).toContainText("not an enjoyment probability");
+  await expect(page.getByText("Ranking signal:", { exact: false })).toHaveCount(
+    0,
+  );
 });
 
 test("OCR availability is independent of visual identification", async ({
