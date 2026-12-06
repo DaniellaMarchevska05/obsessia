@@ -18,13 +18,13 @@ cp .env.example .env
 
 Open **http://127.0.0.1:5174**. API docs: **http://127.0.0.1:8010/docs**. Keep the two repositories as siblings, or set `MU_MCP_PROJECT` to the absolute MCP checkout path. The app starts the real, independent MangaUpdates MCP server over stdio and reuses its connection, cache and rate limiter.
 
-Create an account to save your library and preferences. No model key is needed for catalog search, library/collection management, deterministic conversational retrieval or ranking. On the discovery page, open **Content controls** if you want to include titles whose content rating is unknown. That choice is separate from adult content and BL preferences. MangaUpdates does not supply authoritative safe-content ratings; the app does not infer them from BL tags.
+Browse immediately without an account; create one to save your library and preferences. No model key is needed for catalog search, library/collection management, deterministic conversational retrieval or ranking. New visitors see unrated titles by default, while known adult content stays off. Use **Content controls** to hide unrated titles; existing saved restrictions are preserved. These settings are separate from BL preferences. MangaUpdates does not supply authoritative safe-content ratings; the app does not infer them from BL tags.
 
 For optional free screenshot text recognition, install Tesseract (`brew install tesseract` on macOS, `apt-get install tesseract-ocr` on Debian/Ubuntu). Vision-based panel interpretation needs a separately configured compatible model. Neither path claims a certain identification from an uncertain image.
 
 ## What works
 
-- Browse and search real catalog records, alternative titles, manga/manhwa/manhua categories, BL, and bounded low-vote discovery.
+- Start with popular shoujo, BL, historical romance, josei romance and fantasy/adventure shelves. Search real catalog records, alternative titles, manga/manhwa/manhua categories and bounded low-vote discovery.
 - Save reading status, chapter progress, 1–10 ratings, favorites, dropped titles and wishlists; edit visual collections.
 - Set preferred/disliked tropes, genres, settings, character archetypes and dealbreakers independently of content permissions.
 - Get personalized ranked candidates with grounded explanations. The ranker combines weighted metadata, reading history, feedback and novelty; scores are **ranking signals, not match probabilities**.
@@ -64,7 +64,7 @@ See [evaluation instructions](docs/evaluation.md) for browser tests, live catalo
 
 ## Architecture and limitations
 
-[Architecture](docs/architecture.md) · [Operations and security](docs/operations.md) · [Evaluation](docs/evaluation.md) · [Integration research](docs/integrations.md) · [Delivery evidence](docs/delivery.md)
+[Architecture](docs/architecture.md) · [Operations and security](docs/operations.md) · [Evaluation](docs/evaluation.md) · [Integration research](docs/integrations.md) · [Design system](docs/design-system.md) · [UI audit](docs/ui-audit.md) · [Delivery evidence](docs/delivery.md)
 
 The MVP is a discovery and personal tracking tool, not a chapter reader. It does not scrape chapters or promise licensed reading availability. Catalog metadata, external cover images and provider uptime remain upstream concerns. Provider attribution stays attached to every title; cover rights belong to their owners. No external covers are bundled in the repository. The editorial evaluation sample is small and must not be interpreted as population-wide quality evidence.
 

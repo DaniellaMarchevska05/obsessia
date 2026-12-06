@@ -2,6 +2,7 @@ export type User = { id: string; email: string; display_name: string };
 export type Title = {
   id: string;
   title: string;
+  alternative_titles?: string[];
   description: string;
   cover_url: string | null;
   kind: string;
@@ -45,7 +46,7 @@ export const defaultTaste: Taste = {
   preferred_archetypes: [],
   dealbreakers: [],
   allow_adult: false,
-  allow_unknown: false,
+  allow_unknown: true,
   spoiler_safe: true,
   novelty_weight: 0.25,
 };
@@ -58,6 +59,26 @@ export class ApiError extends Error {
   }
 }
 export class StaleRequest extends Error {}
+function requestMessage(status: number, path: string): string {
+  if (status === 401)
+    return path === "/auth/login"
+      ? "Email or password is incorrect."
+      : "Please sign in again to continue.";
+  if (status === 403) return "You don't have permission to make this change.";
+  if (status === 404) return "This item isn't available.";
+  if (status === 409)
+    return path.startsWith("/auth/")
+      ? "These account details are unavailable. Try signing in instead."
+      : "This item has changed. Refresh and try again.";
+  if (status === 413)
+    return "Your submission is too large. Please use a smaller file.";
+  if (status === 415) return "Choose a PNG, JPEG or WebP image.";
+  if (status === 400 || status === 422)
+    return "Check your details and try again.";
+  if (status === 429)
+    return "You're going a little fast. Wait a moment and try again.";
+  return "Something went wrong. Please try again.";
+}
 let generation = 0;
 export const sessionVersion = () => generation;
 const pending = new Set<AbortController>();
@@ -104,10 +125,6 @@ async function request<T = any>(
             ? JSON.stringify(body)
             : undefined,
     });
-    const data =
-      r.status === 204
-        ? undefined
-        : await r.json().catch(() => ({ detail: "Invalid server response." }));
     if (owner !== generation || controller.signal.aborted)
       throw new StaleRequest();
     if (!r.ok) {
@@ -115,18 +132,28 @@ async function request<T = any>(
         invalidateSession();
         window.dispatchEvent(new Event("session-expired"));
       }
-      throw new ApiError(
-        r.status,
-        typeof data?.detail === "string"
-          ? data.detail
-          : "Please check your information and try again.",
-      );
+      throw new ApiError(r.status, requestMessage(r.status, path));
     }
+    const data =
+      r.status === 204
+        ? undefined
+        : await r.json().catch(() => {
+            throw new ApiError(
+              502,
+              "We couldn't load this response. Please try again.",
+            );
+          });
+    if (owner !== generation || controller.signal.aborted)
+      throw new StaleRequest();
     return data as T;
   } catch (e) {
     if (owner !== generation || controller.signal.aborted)
       throw new StaleRequest();
-    throw e;
+    if (e instanceof ApiError) throw e;
+    throw new ApiError(
+      0,
+      "Could not connect. Check your connection and try again.",
+    );
   } finally {
     pending.delete(controller);
     signal?.removeEventListener("abort", abort);

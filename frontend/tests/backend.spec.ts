@@ -7,6 +7,7 @@ test("real account, preferences, collection and reading lifecycle", async ({
     "Run npm run test:e2e with the fixture backend on port 8001",
   );
   await page.goto("/");
+  await expect(page.locator(".titlecard").first()).toBeVisible();
   await page
     .getByRole("button", { name: "Sign in", exact: false })
     .first()
@@ -26,7 +27,7 @@ test("real account, preferences, collection and reading lifecycle", async ({
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Your taste", exact: false }).click();
-  await page.getByLabel("preferred genres", { exact: false }).fill("romance");
+  await page.getByLabel("Preferred genres", { exact: false }).fill("romance");
   await page.getByLabel("allow unknown").check();
   await page.getByRole("button", { name: "Save my taste" }).click();
   await expect(page.getByRole("status")).toContainText("saved");

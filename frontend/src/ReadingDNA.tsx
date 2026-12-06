@@ -11,21 +11,23 @@ export function ReadingDNA({ dna }: { dna: DNA }) {
     <section className="dna">
       <span className="ornament">{dna.reading_count}</span>
       <h2>Stories in your reading history</h2>
-      <p>{dna.summary}</p>
+      {!dna.reading_count && (
+        <p>Add stories to your library to discover your reading preferences.</p>
+      )}
       {dna.axes.length > 0 && (
         <figure>
-          <figcaption>Weighted genre preferences</figcaption>
-          <p>
-            Weighted preference share, shaped by your ratings and favorites.
-            Genres can overlap, so shares need not add up to 100%.
-          </p>
+          <figcaption>Your genre preferences</figcaption>
+          <p>Shaped by the stories you rate and favorite.</p>
           {dna.axes.map((axis) => (
             <div className="dna-bar" key={axis.name}>
-              <label htmlFor={"dna-" + axis.name}>
-                {axis.name}
-                <span>{Math.round(axis.value * 100)}% weighted share</span>
-              </label>
-              <meter id={"dna-" + axis.name} value={axis.value} min={0} max={1}>
+              <label htmlFor={"dna-" + axis.name}>{axis.name}</label>
+              <meter
+                id={"dna-" + axis.name}
+                value={axis.value}
+                min={0}
+                max={1}
+                aria-valuetext={`${Math.round(axis.value * 100)}% preference share`}
+              >
                 {Math.round(axis.value * 100)}%
               </meter>
             </div>

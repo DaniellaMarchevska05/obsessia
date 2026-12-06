@@ -19,18 +19,18 @@ test("unknown content is an explicit choice independent of BL", async ({
   page,
 }) => {
   await expect(
-    page.getByText("Unrated stories are tucked away by default.", {
+    page.getByText("Unrated included", {
       exact: false,
     }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Review content controls" })
+    .getByRole("button", { name: "Content controls", exact: true })
     .first()
     .click();
   const request = page.waitForRequest((r) =>
-    r.url().includes("allow_unknown=true"),
+    r.url().includes("allow_unknown=false"),
   );
-  await page.getByLabel("Include titles with unknown content ratings").check();
+  await page.getByLabel("Include titles with unknown content ratings").uncheck();
   expect((await request).url()).toContain("allow_adult=false");
   await page.getByRole("button", { name: "BL", exact: true }).click();
   await expect(page.getByLabel("Include adult content")).not.toBeChecked();
@@ -59,7 +59,7 @@ test("provider failures have a retry state", async ({ page }) => {
   );
   await page.getByRole("button", { name: "Manga", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
-    "Catalog provider is unavailable",
+    "Something went wrong. Please try again.",
   );
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
 });
@@ -100,11 +100,11 @@ test("recommendations preserve grounded reasons and cautions", async ({
     page.getByText("Matches your saved genre preference"),
   ).toBeVisible();
   await expect(
-    page.getByText("Content note: Rating metadata is limited"),
+    page.getByText("Content note: This story has no confirmed content rating."),
   ).toBeVisible();
-  await expect(
-    page.getByText("Ranking signal:", { exact: false }),
-  ).toContainText("not an enjoyment probability");
+  await expect(page.getByText("Ranking signal:", { exact: false })).toHaveCount(
+    0,
+  );
 });
 
 test("OCR availability is independent of visual identification", async ({
@@ -146,10 +146,13 @@ test("OCR availability is independent of visual identification", async ({
     .click();
   await page.getByRole("button", { name: "From an image" }).click();
   await expect(
-    page.getByText("Text recognition (OCR): Available.", { exact: false }),
+    page.getByText(
+      "Reading text in images: We can try reading visible text to find a title.",
+      { exact: false },
+    ),
   ).toBeVisible();
   await expect(
-    page.getByText("Visual identification: Unavailable on this server."),
+    page.getByText("Recognizing artwork: Not available right now."),
   ).toBeVisible();
 });
 

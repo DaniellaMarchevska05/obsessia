@@ -1,3 +1,4 @@
+import pytest
 from app.domain import CatalogResult, DiscoveryResult, Title
 from app.main import create_app
 from fastapi.testclient import TestClient
@@ -16,6 +17,7 @@ class FixtureCatalog:
                 Title(id="safe", title="Fixture safe", content_rating="safe"),
                 Title(id="unknown", title="Fixture unknown"),
                 Title(id="adult", title="Fixture adult", content_rating="explicit"),
+                Title(id="erotica", title="Fixture erotica", content_rating="erotica"),
             ]
         )
 
@@ -47,11 +49,64 @@ def register(c, email="a@example.com"):
 
 def test_content_defaults_and_optins(tmp_path):
     with client(tmp_path) as c:
+        assert [x["id"] for x in c.get("/api/catalog").json()["items"]] == ["safe", "unknown"]
+        assert c.get("/api/catalog/unknown").status_code == 200
+        assert c.get("/api/catalog/unknown?allow_unknown=false").status_code == 404
+        assert [x["id"] for x in c.get("/api/catalog?allow_unknown=false").json()["items"]] == [
+            "safe"
+        ]
+        for id in ("adult", "erotica"):
+            assert c.get(f"/api/catalog/{id}").status_code == 404
+            assert c.get(f"/api/catalog/{id}?allow_unknown=true").status_code == 404
+            assert c.get(f"/api/catalog/{id}?allow_adult=true").status_code == 200
+        recommendations = c.get("/api/recommendations").json()["items"]
+        assert {r["title"]["id"] for r in recommendations} == {"safe", "unknown"}
+
+
+@pytest.mark.parametrize("saved", [{"allow_unknown": False}, {}, {"spoiler_safe": True}])
+def test_saved_taste_remains_authoritative_across_restart(tmp_path, saved):
+    from app.storage import Record
+
+    with client(tmp_path) as c:
+        account = register(c).json()["user"]["id"]
+        c.headers["Origin"] = "http://localhost:5173"
+        assert c.get("/api/taste").json()["allow_unknown"] is True
+        assert c.get("/api/taste").json()["allow_adult"] is False
+        assert c.put("/api/library/unknown", json={"status": "reading"}).status_code == 200
+        assert c.get("/api/library").json()["items"][0]["title"]["id"] == "unknown"
+        if "allow_unknown" in saved:
+            assert c.put("/api/taste", json=saved).json()["allow_unknown"] is False
+        else:
+            # Simulate existing legacy rows that predate allow_unknown, including empty data.
+            async def save_legacy():
+                async with c.app.state.sessions() as db:
+                    await db.merge(
+                        Record(
+                            key=f"{account}:taste:default", owner=account, kind="taste", data=saved
+                        )
+                    )
+                    await db.commit()
+
+            c.portal.call(save_legacy)
+        token = c.cookies.get("obsessia_session")
+    with client(tmp_path) as c:
+        c.cookies.set("obsessia_session", token)
+        assert c.get("/api/taste").json()["allow_unknown"] is False
         assert [x["id"] for x in c.get("/api/catalog").json()["items"]] == ["safe"]
         assert c.get("/api/catalog/unknown").status_code == 404
-        assert c.get("/api/catalog/unknown?allow_unknown=true").status_code == 200
-        assert c.get("/api/catalog/adult?allow_unknown=true").status_code == 404
-        assert c.get("/api/catalog/adult?allow_adult=true").status_code == 200
+        assert c.get("/api/library").json()["items"] == []
+
+
+def test_put_taste_omitted_field_keeps_conservative_model_default(tmp_path):
+    from app.domain import TasteProfile
+
+    assert TasteProfile().allow_unknown is False
+    with client(tmp_path) as c:
+        register(c)
+        c.headers["Origin"] = "http://localhost:5173"
+        assert c.get("/api/taste").json()["allow_unknown"] is True
+        assert c.put("/api/taste", json={}).json()["allow_unknown"] is False
+        assert c.get("/api/catalog/unknown").status_code == 404
 
 
 def test_origin_cookie_logout_and_isolation(tmp_path):
@@ -117,7 +172,7 @@ def test_invalid_upload(tmp_path):
 def test_capabilities_and_suppression(tmp_path):
     with client(tmp_path) as c:
         assert c.get("/api/capabilities").json()["catalog"] is False
-        response = c.get("/api/catalog")
+        response = c.get("/api/catalog?allow_unknown=false")
         assert any("hidden" in w for w in response.json()["warnings"])
         assert response.headers["referrer-policy"] == "no-referrer"
 
@@ -139,7 +194,9 @@ def test_weighted_history_and_wishlist(tmp_path):
         c.put("/api/library/safe", json={"status": "wishlist"})
         assert c.get("/api/dna").json()["reading_count"] == 0
         c.put("/api/library/safe", json={"status": "dropped", "rating": 1})
-        assert c.get("/api/recommendations").json()["items"] == []
+        assert {r["title"]["id"] for r in c.get("/api/recommendations").json()["items"]} == {
+            "unknown"
+        }
 
 
 def test_streamed_body_limit(tmp_path):

@@ -167,7 +167,7 @@ test("switching mode cancels obsolete results and same-mode selection preserves 
   await page.getByRole("button", { name: "Find a forgotten title" }).click();
   delayed.release();
   await page.getByLabel("Your story clues").fill("new mode");
-  await page.getByRole("button", { name: "Find my next chapter" }).click();
+  await page.getByRole("button", { name: "Find this title" }).click();
   await expect.poll(() => bodies.length).toBe(2);
   expect(bodies[1].thread_id).toBeUndefined();
   await expect(
@@ -175,7 +175,7 @@ test("switching mode cancels obsolete results and same-mode selection preserves 
   ).toBeVisible();
   await page.getByRole("button", { name: "Find a forgotten title" }).click();
   await page.getByLabel("Your story clues").fill("continue");
-  await page.getByRole("button", { name: "Find my next chapter" }).click();
+  await page.getByRole("button", { name: "Find this title" }).click();
   await expect.poll(() => bodies.length).toBe(3);
   expect(bodies[2].thread_id).toBe("old-thread");
 });
@@ -245,7 +245,9 @@ test("detail verifies ID and waits for saved state before allowing edits", async
     r.fulfill({ json: title("wrong ID") }),
   );
   await page.locator(".titlecard").first().click();
-  await expect(page.getByRole("alert")).toContainText("different title");
+  await expect(page.getByRole("alert")).toContainText(
+    "We could not load this story. Please try again.",
+  );
   await expect(page.getByRole("button", { name: "Save reading" })).toHaveCount(
     0,
   );
@@ -346,7 +348,7 @@ test("closed detail A cannot replace detail B and restricted detail offers no sa
   );
   await page.getByRole("heading", { name: "B", exact: true }).first().click();
   await expect(page.getByRole("alert")).toContainText(
-    "Unavailable under current content preferences",
+    "This item isn't available.",
   );
   await expect(page.getByRole("button", { name: "Save reading" })).toHaveCount(
     0,
@@ -466,7 +468,7 @@ test("failed logout retry is removed when account B logs in and cannot log B out
     page.getByRole("button", { name: "Retry sign out" }),
   ).toHaveCount(0);
   await expect(
-    page.getByText("Logout unavailable", { exact: false }),
+    page.getByText("Something went wrong. Please try again.", { exact: false }),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "My library", exact: false }).click();
   await expect(page.locator(".account-name")).toHaveText("Reader B");

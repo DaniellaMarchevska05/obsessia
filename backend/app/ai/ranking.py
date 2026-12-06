@@ -61,9 +61,9 @@ def rank_titles(
         if state in {"like", "favorite"}:
             reasons.append("You previously liked this title.")
         if seen:
-            reasons.append("Already present in your reading or feedback history.")
+            reasons.append("This story is already in your library or feedback history.")
         else:
-            reasons.append("Not present in the history supplied for this request.")
+            reasons.append("A story you may not have tried yet.")
         # Shrink rating evidence toward zero; missing evidence earns no quality boost.
         votes = max(title.rating_votes or 0, 0)
         signals["rating_evidence"] = (
@@ -78,13 +78,9 @@ def rank_titles(
         )
         cautions = []
         if title.content_rating == "unknown":
-            cautions.append("Content rating unknown; included by your explicit preference.")
-        if title.rating_votes is None:
-            cautions.append("Popularity evidence unavailable.")
+            cautions.append("Content rating unknown.")
         if hidden_gems and title.rating_votes is not None:
-            reasons.append(
-                f"Provider reports {title.rating_votes} rating votes; lower counts receive a discovery boost."
-            )
+            reasons.append(f"Has {title.rating_votes} reader ratings.")
         output.append(
             Recommendation(
                 title=title,

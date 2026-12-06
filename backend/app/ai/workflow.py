@@ -288,16 +288,16 @@ class DiscoveryEngine:
         route = state["plan"].route
         if route == "clarify":
             message = (
-                "I could not reliably interpret an exclusion. Please name the specific trope to avoid."
+                "I'm not sure what you'd like to avoid. Name a theme or trope you don't want."
                 if state["plan"].unsupported_constraints
                 else "Tell me a title, genre, trope, or a few details you remember."
             )
         elif not items:
-            message = "I could not verify an eligible catalog match. Try a title fragment or adjust your explicit taste controls."
+            message = "I couldn't find a match that fits your preferences. Try a title fragment or a few more details."
         elif route == "title_finder":
-            message = "These are verified catalog candidates, not a confirmed identification. Compare the titles and source links."
+            message = "These are possible matches, not a confirmed identification. Compare the titles and details."
         else:
-            message = "These catalog titles match the available metadata and your preferences. Scores are ranking signals, not enjoyment probabilities."
+            message = "Here are some stories that fit your preferences."
         return {
             "result": DiscoveryResult(
                 message=message,
@@ -338,7 +338,7 @@ class DiscoveryEngine:
                 return state["result"]
             except TimeoutError:
                 return DiscoveryResult(
-                    message="Discovery timed out before it could verify eligible matches.",
+                    message="That search took too long. Please try again.",
                     warnings=["The bounded provider request budget expired. Please try again."],
                     thread_id=thread_id,
                     route=mode,
@@ -394,14 +394,14 @@ class DiscoveryEngine:
                     )
             if not self.capabilities()["ocr"] and not self.models.vision_available:
                 return DiscoveryResult(
-                    message="Image identification unavailable: configure a vision provider or install Tesseract OCR.",
+                    message="Image search is unavailable right now. I haven't analyzed this image.",
                     warnings=["No visual analysis was performed."],
                     route="image_unavailable",
                 )
             clues = list(dict.fromkeys(c for c in clues if c.strip()))[:2]
             if not clues:
                 return DiscoveryResult(
-                    message="I could not read a reliable title clue from this image.",
+                    message="I couldn't find a clear title clue in this image.",
                     warnings=warnings + ["No image identification was made."],
                     route="image_unidentified",
                 )
@@ -412,9 +412,9 @@ class DiscoveryEngine:
             )
             result.route = "image_candidates" if result.items else "image_unidentified"
             result.message = (
-                "These are catalog candidates retrieved from image clues, not a confirmed image identification."
+                "These are possible matches based on clues in your image, not a confirmed identification."
                 if result.items
-                else "Image clues did not produce an eligible, verified catalog candidate."
+                else "I couldn't identify a matching story from this image."
             )
             result.warnings = (
                 warnings

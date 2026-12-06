@@ -1,35 +1,34 @@
+import { catalogNotice } from "./readerNotices";
 import { useEffect, useState } from "react";
 import { useRequests } from "./requests";
 import { StaleRequest, type Title, type Taste } from "./api";
 import { StoryGrid } from "./StoryGrid";
 type Props = {
-  recentIds: string[];
   taste: Taste;
   onSelect: (title: Title) => void;
-  onView: (category: string, gems: boolean) => void;
+  onView: (shelf: string) => void;
   onControls: () => void;
 };
 function Shelf({
   name,
-  category,
-  gems,
+  shelf,
   ...props
-}: Props & { name: string; category: string; gems: boolean }) {
+}: Props & { name: string; shelf: string }) {
   const request = useRequests();
   const [items, setItems] = useState<Title[]>([]),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
     [reload, setReload] = useState(0),
-    [notes, setNotes] = useState<string[]>([]);
+    [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
+    setNotice(null);
     request(
       "/catalog?" +
         new URLSearchParams({
-          category,
-          hidden_gems: String(gems),
+          shelf,
           limit: "24",
           allow_unknown: String(props.taste.allow_unknown),
           allow_adult: String(props.taste.allow_adult),
@@ -38,7 +37,7 @@ function Shelf({
       .then((result) => {
         if (active) {
           setItems(result.items);
-          setNotes(result.warnings || []);
+          setNotice(catalogNotice(result.warnings, result.items.length > 0));
         }
       })
       .catch((e) => {
@@ -51,14 +50,12 @@ function Shelf({
       active = false;
     };
   }, [reload]);
-  const visible = gems
-    ? items.filter((title) => !props.recentIds.includes(title.id))
-    : items;
+  const visible = items;
   return (
     <section className="shelf" aria-label={name}>
       <div className="sectiontitle">
         <h2>{name}</h2>
-        <button onClick={() => props.onView(category, gems)}>
+        <button onClick={() => props.onView(shelf)}>
           View all <span className="sr-only">{name}</span>
         </button>
       </div>
@@ -79,30 +76,36 @@ function Shelf({
             onSelect={props.onSelect}
           />
         </div>
-      ) : (
+      ) : !notice ? (
         <p className="shelf-empty">
-          {gems && items.length
-            ? "No additional hidden gems available under your current preferences."
-            : "No eligible titles available."}{" "}
+          No stories on this shelf yet{" "}
           <button onClick={props.onControls}>Review content controls</button>
         </p>
-      )}
-      {notes.length > 0 && (
-        <details className="catalog-notes">
-          <summary>{name} catalog notes</summary>
-          {notes.map((n, i) => (
-            <p key={i}>{n}</p>
-          ))}
-        </details>
+      ) : null}
+      {!loading && notice && (
+        <p role="status">
+          {notice}{" "}
+          <button onClick={() => setReload((x) => x + 1)}>
+            Try loading {name} again
+          </button>
+        </p>
       )}
     </section>
   );
 }
+export const editorialShelves = [
+  { id: "shoujo", name: "Shoujo essentials" },
+  { id: "bl", name: "Popular BL" },
+  { id: "historical-romance", name: "Historical romance favorites" },
+  { id: "josei-romance", name: "Josei romance" },
+  { id: "fantasy-adventure", name: "Fantasy & adventure" },
+];
 export function CatalogShelves(props: Props) {
   return (
     <>
-      <Shelf {...props} name="Boys’ love" category="bl" gems={false} />
-      <Shelf {...props} name="Hidden gems" category="all" gems />
+      {editorialShelves.map((s) => (
+        <Shelf key={s.id} {...props} name={s.name} shelf={s.id} />
+      ))}
     </>
   );
 }

@@ -1,0 +1,60 @@
+# Obsessia design system
+
+This is a reading catalog, with the density of AniList and the clear cover shelves of Lezhin. Preserve the red wordmark, DM Sans, white/slate surfaces, 2:3 covers, compact navigation, and first-class BL discovery. The interface should help people browse and organize stories; avoid marketing heroes, decorative dashboards, and invented recommendation percentages.
+
+## Design contract
+
+This pass is a **redesign that preserves identity and behavior**. Keep the six main pages, authentication, content permissions, spoiler controls, source attribution, request cancellation, and account isolation. Existing native dialogs retain focus containment, Escape dismissal, and focus restoration.
+
+The viewing context is a phone or laptop. Browsing is dense; forms are quieter and constrained. Covers provide the visual variety. Motion is limited to brief feedback and respects reduced-motion preferences. Design calibration: visual variation 3/10, motion 2/10, density 8/10, asset dependence 8/10, brand fidelity 9/10. These choices favor aligned shelves and concise controls over decorative sections.
+
+## Foundations
+
+The executable tokens live at the start of `frontend/src/style.css`. Use semantic tokens in component rules; do not append local overrides to compensate for a broken shared primitive.
+
+| Foundation  | Rule                                                                                                                                                                                            |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spacing     | 4px base; use 4, 8, 12, 16, 24, 32, 40, 48, 64px. Use 8px steps for structural layout.                                                                                                          |
+| Type        | DM Sans; 12px metadata, 14px labels/body, 16px form text, 20px section headings, 24px page headings, 32px prominent data. Explicit line heights.                                                |
+| Weight      | 400 body, 500 controls, 600 emphasis, 700 headings/wordmark.                                                                                                                                    |
+| Color       | White canvas, slate text, muted slate secondary text, red `#b32735` primary/active state. Separate border, input-border, surface, error and focus roles.                                        |
+| Radius      | 4px controls/covers, 8px panels, 12px dialogs. Pills only where the shape conveys a tag.                                                                                                        |
+| Controls    | 44px standard minimum input, select and button height; 16px input text prevents iOS focus zoom. Compact metadata does not shrink interactive hit areas.                                         |
+| Layout      | Up to 1280px content width; shared header/main/footer edges. Gutters: 32px desktop, 24px tablet, 16px mobile.                                                                                   |
+| Breakpoints | 640px small-screen form stacking, 960px navigation/content restructuring, 1200px wide catalog layout. CSS media queries use literal values because custom properties cannot define breakpoints. |
+| Surfaces    | Borders and whitespace establish groups. Reserve elevation for overlays; no decorative card shadows.                                                                                            |
+
+One-pixel borders, focus outlines, image aspect ratios, and optical wordmark tracking are deliberate exceptions to spacing increments. User-selected collection colors are data, not additional interface colors.
+
+## Components and rhythm
+
+- **Page shell:** shared container and gutters, 24px page-heading rhythm, aligned content edges. The catalog uses compact 4/8px heading padding to keep covers near its filters; heading and tabs must wrap in normal flow. Do not spread short forms across the entire catalog width.
+- **Authentication:** 400px maximum outer dialog, 24px internal padding, full-width controls, 8px label/control gap and 24px between form blocks. One full-width primary submit; the mode switch is a subtle text action. Short viewports scroll inside the dialog and keep dismissal reachable.
+- **Forms:** visible sentence-case labels, associated hints, full-width fields within their columns. Group related controls with fieldsets. Use 16px field gaps; hint-bearing Taste fields and larger groups use 24px. Checkbox label and box share a generous hit target.
+- **Actions:** red primary for the principal submission; bordered secondary for supporting actions; text tertiary for mode changes, navigation and low-emphasis actions. Keep destructive actions distinct from primary actions.
+- **Catalog:** consistent 2:3 artwork, aligned title/metadata blocks, bounded card widths, and real provider attribution. Missing covers get an honest neutral fallback. Horizontal shelves are intentional local scroll regions; the document itself must not scroll horizontally.
+- **Collections and library:** forms wrap into useful columns before they become cramped. Long user names, collection names, title names and descriptions must wrap without pushing actions out of reach.
+- **Dialogs:** constrain width by task, reserve close-button space, cap height to the viewport, and allow internal scrolling. Title details and legal copy may be wider than authentication.
+- **Feedback:** loading, empty, permission, error and saved states use the same type and spacing rules. Do not invent content to fill empty space.
+
+## Reader-facing language
+
+Keep configuration instructions, provider diagnostics, retrieval mechanics, scoring details and developer notes in documentation and observability, never in the reading interface. Map recognized failures to a short explanation and a useful next action; never display arbitrary server error bodies or warnings. Distinguish an empty search from unavailable results and content restrictions.
+
+Explain recommendations using observed preferences and title facts. Keep content-rating cautions, source links, privacy information and uncertainty about identification. Do not label internal ranking scores as enjoyment percentages. Describe image capabilities as attempts, not guaranteed availability or identification. Use ordinary language for content ratings and alternate titles.
+
+## Accessibility and responsive acceptance
+
+Use semantic controls, visible keyboard focus, a skip link, accessible names, form autocomplete and correct input types. Text and controls must remain usable with text enlargement and at 320px width. Test at 1440×1000, 768×1024 and 390×844, plus the narrow-screen check. Inspect screenshots, scroll long pages and dialogs, and click each navigation item; a document-width assertion alone cannot detect inaccessible navigation.
+
+Target WCAG AA text contrast (4.5:1 for normal text) and 3:1 for meaningful control boundaries/focus. Preserve native keyboard operation. Do not hide global horizontal overflow to conceal layout bugs. Reduce motion when requested.
+
+Every UI PR should name affected pages and states, capture screenshots at all three standard viewports, visually inspect them, repair discovered defects, and record any limitation. Compilation and functional tests are necessary but do not constitute visual acceptance. Use test fixtures only in test environments; verify at least one populated catalog with the real provider when available.
+
+## References
+
+- [W3C WAI forms tutorial](https://www.w3.org/WAI/tutorials/forms/): labels, groups, instructions and validation feedback.
+- [Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines/blob/main/command.md): focus, forms, content handling, reduced motion and responsive controls.
+- [Existing reference study](design-reference.md): AniList and Lezhin, selected by the user; reference screenshots are inspection evidence, not copied product assets.
+
+The component dimensions above are Obsessia decisions, not measurements attributed to those references.

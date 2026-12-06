@@ -29,9 +29,10 @@ export function LibraryPage({
   const visible = entries.filter(
     (entry) =>
       matchesFilter(entry, filter) &&
-      entry.title.title
-        .toLocaleLowerCase()
-        .includes(query.trim().toLocaleLowerCase()),
+      [entry.title.title, ...(entry.title.alternative_titles || [])].some(
+        (name) =>
+          name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+      ),
   );
   return (
     <>
@@ -94,7 +95,10 @@ export function LibraryPage({
       )}
       {visible.map((e) => (
         <section className="libraryrow" key={e.title.id}>
-          <button onClick={() => setSelected(e.title)}>
+          <button
+            aria-label={`Open ${e.title.title}`}
+            onClick={() => setSelected(e.title)}
+          >
             <Cover title={e.title} />
           </button>
           <div>

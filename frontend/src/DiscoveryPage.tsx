@@ -1,7 +1,21 @@
+import { catalogNotice } from "./readerNotices";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import type { User, Title } from "./api";
 import { StoryGrid, type Recommendation } from "./StoryGrid";
 import { useRequests, useOperation } from "./requests";
+function discoveryNotice(warnings: unknown, hasItems: boolean): string | null {
+  const messages = Array.isArray(warnings) ? warnings : [];
+  if (
+    messages.includes("No visual analysis was performed.") ||
+    messages.includes("No image identification was made.")
+  )
+    return "We couldn’t identify this image. Try a clearer image or describe what you remember.";
+  if (
+    messages.includes("Local OCR was unavailable or could not read this image.")
+  )
+    return "We couldn’t read the text in this image. Try a clearer image or type any words you can see.";
+  return catalogNotice(messages, hasItems);
+}
 type Props = {
   user: User | null;
   setAuth: Dispatch<SetStateAction<boolean>>;
@@ -47,6 +61,7 @@ function DiscoverySession({
   const api = useRequests(),
     { run, busy, error, retry } = useOperation();
   const [query, setQuery] = useState(""),
+    [availabilityNotice, setAvailabilityNotice] = useState<string | null>(null),
     [thread, setThread] = useState<string>(),
     [messages, setMessages] = useState<{ role: string; text: string }[]>([]),
     [titles, setTitles] = useState<Title[]>([]),
@@ -70,13 +85,18 @@ function DiscoverySession({
         ) : (
           <>
             <h2>
-              “Something slow burn,
-              <br />
-              with people who feel real.”
+              {mode === "title_finder"
+                ? "Find a title you remember"
+                : mode === "image"
+                  ? "Identify a story from an image"
+                  : "What would you like to read?"}
             </h2>
-            <p>
-              Tell us what matters: mood, setting, relationships, and what you’d
-              rather avoid.
+            <p id="discovery-hint">
+              {mode === "title_finder"
+                ? "Describe a scene, character, setting, or any words you remember. Partial clues are welcome."
+                : mode === "image"
+                  ? "Upload a cover or panel with readable text or visual clues. Add any context you remember; a match is not guaranteed."
+                  : "Tell us what matters: mood, setting, relationships, and what you’d rather avoid."}
             </p>
           </>
         )}
@@ -108,14 +128,13 @@ function DiscoverySession({
                     mode,
                     thread_id: thread,
                   });
+                setAvailabilityNotice(
+                  discoveryNotice(result.warnings, result.items.length > 0),
+                );
                 setMessages((m) => [
                   ...m,
                   { role: "you", text: query || "Image submitted" },
                   { role: "assistant", text: result.message },
-                  ...(result.warnings || []).map((text: string) => ({
-                    role: "assistant",
-                    text,
-                  })),
                 ]);
                 setThread(result.thread_id);
                 setTitles(result.items.map((r: any) => r.title));
@@ -128,24 +147,24 @@ function DiscoverySession({
               <>
                 <div className="capabilities" aria-label="Image capabilities">
                   <p>
-                    Text recognition (OCR):{" "}
+                    Reading text in images:{" "}
                     {caps?.ocr === true
-                      ? "Available. Visible text can help find a title."
+                      ? "We can try reading visible text to find a title."
                       : caps?.ocr === false
-                        ? "Unavailable on this server."
-                        : "Status unavailable; checked when you submit."}
+                        ? "Not available right now."
+                        : "We’ll check availability when you submit."}
                   </p>
                   <p>
-                    Visual identification:{" "}
+                    Recognizing artwork:{" "}
                     {caps?.vision === true
-                      ? "Available. Visual clues can help search the catalog."
+                      ? "We can try using visual clues to find a title."
                       : caps?.vision === false
-                        ? "Unavailable on this server."
-                        : "Status unavailable; checked when you submit."}
+                        ? "Not available right now."
+                        : "We’ll check availability when you submit."}
                   </p>
                   <p>
-                    Neither method guarantees a match. Results explain which
-                    evidence was found.
+                    A clear image and any clues you remember can help, but a
+                    match is not guaranteed.
                   </p>
                 </div>
                 <label>
@@ -154,8 +173,12 @@ function DiscoverySession({
                     name="image"
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
+                    aria-describedby="image-formats"
                     required
                   />
+                  <small id="image-formats">
+                    PNG, JPEG or WebP, up to 5 MB.
+                  </small>
                 </label>
               </>
             )}
@@ -165,15 +188,28 @@ function DiscoverySession({
                 required={mode !== "image"}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="What are you looking for?"
+                placeholder={
+                  mode === "title_finder"
+                    ? "A scene, character name, or remembered phrase…"
+                    : mode === "image"
+                      ? "Optional context about this image…"
+                      : "What are you looking for?"
+                }
               />
             </label>
             <button disabled={busy} className="primary">
-              {busy ? "Thinking…" : "Find my next chapter"}
+              {busy
+                ? "Searching…"
+                : mode === "title_finder"
+                  ? "Find this title"
+                  : mode === "image"
+                    ? "Identify image"
+                    : "Find my next chapter"}
             </button>
           </form>
         )}
       </section>
+      {availabilityNotice && <p role="status">{availabilityNotice}</p>}
       {messages.length > 0 && (
         <StoryGrid
           titles={titles}

@@ -41,10 +41,26 @@ function TitleEditor({
         <Cover title={selected} />
         <div>
           <small>
-            {selected.kind} · {selected.content_rating}
+            {selected.kind} ·{" "}
+            {(
+              {
+                safe: "No mature content flagged",
+                suggestive: "Suggestive content",
+                erotica: "Adult sexual content",
+                explicit: "Explicit adult content",
+                unknown: "Content rating not confirmed",
+              } as Record<string, string>
+            )[selected.content_rating] || "Content rating not confirmed"}
           </small>
           <h2 id="title-title">{selected.title}</h2>
           <p>{selected.genres.join(" · ")}</p>
+          {selected.alternative_titles?.length ? (
+            <p>
+              <small>
+                Also known as: {selected.alternative_titles.join(" · ")}
+              </small>
+            </p>
+          ) : null}
           <details>
             <summary>Read synopsis (may contain spoilers)</summary>
             <p>{selected.description || "No synopsis available."}</p>
@@ -56,7 +72,9 @@ function TitleEditor({
                 target="_blank"
                 rel="noreferrer"
               >
-                {s.attribution || s.provider}
+                {s.provider.toLowerCase() === "mangaupdates"
+                  ? "MangaUpdates"
+                  : s.provider}
               </a>
             </p>
           ))}
@@ -105,7 +123,11 @@ function TitleEditor({
               >
                 {["wishlist", "reading", "completed", "on_hold", "dropped"].map(
                   (s) => (
-                    <option key={s}>{s}</option>
+                    <option key={s} value={s}>
+                      {s === "on_hold"
+                        ? "On hold"
+                        : s[0].toUpperCase() + s.slice(1)}
+                    </option>
                   ),
                 )}
               </select>
@@ -143,24 +165,26 @@ function TitleEditor({
               />
               Favorite
             </label>
-            <button className="primary" disabled={loading || busy}>
-              Save reading
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                run(async () => {
-                  await request(
-                    "/library/" + encodeURIComponent(selected.id),
-                    "DELETE",
-                  );
-                  setSelected(null);
-                  setReload((x) => x + 1);
-                })
-              }
-            >
-              Remove from library
-            </button>
+            <div className="form-actions">
+              <button className="primary" disabled={loading || busy}>
+                Save reading
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  run(async () => {
+                    await request(
+                      "/library/" + encodeURIComponent(selected.id),
+                      "DELETE",
+                    );
+                    setSelected(null);
+                    setReload((x) => x + 1);
+                  })
+                }
+              >
+                Remove from library
+              </button>
+            </div>
           </form>
           <label>
             Add to collection
@@ -249,7 +273,7 @@ export function TitleDialog(props: Props) {
           }),
       );
       if (title.id !== props.selected.id)
-        throw Error("The catalog returned a different title. Please retry.");
+        throw Error("We could not load this story. Please try again.");
       const [library, collections] = props.user
         ? await Promise.all([request("/library"), request("/collections")])
         : [{ items: [] }, { items: [] }];
