@@ -146,10 +146,13 @@ test("OCR availability is independent of visual identification", async ({
     .click();
   await page.getByRole("button", { name: "From an image" }).click();
   await expect(
-    page.getByText("Text recognition (OCR): Available.", { exact: false }),
+    page.getByText(
+      "Reading text in images: We can try reading visible text to find a title.",
+      { exact: false },
+    ),
   ).toBeVisible();
   await expect(
-    page.getByText("Visual identification: Unavailable on this server."),
+    page.getByText("Recognizing artwork: Not available right now."),
   ).toBeVisible();
 });
 
