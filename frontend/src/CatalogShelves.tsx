@@ -99,18 +99,40 @@ function Shelf({
           <button onClick={() => setReload((x) => x + 1)}>Retry {name}</button>
         </p>
       ) : visible.length ? (
-        <div
-          ref={track}
-          className="shelf-track"
-          tabIndex={0}
-          role="group"
-          aria-label={`${name} stories`}
-        >
-          <StoryGrid
-            titles={visible}
-            recommendations={[]}
-            onSelect={props.onSelect}
-          />
+        <div className="shelf-row">
+          <button
+            className="shelf-arrow"
+            aria-label={`Previous ${name} stories`}
+            disabled={!canPrevious}
+            onClick={() => scrollShelf(-1)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="m14 6-6 6 6 6" />
+            </svg>
+          </button>
+          <div
+            ref={track}
+            className="shelf-track"
+            tabIndex={0}
+            role="group"
+            aria-label={`${name} stories`}
+          >
+            <StoryGrid
+              titles={visible}
+              recommendations={[]}
+              onSelect={props.onSelect}
+            />
+          </div>
+          <button
+            className="shelf-arrow"
+            aria-label={`Next ${name} stories`}
+            disabled={!canNext}
+            onClick={() => scrollShelf(1)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="m10 6 6 6-6 6" />
+            </svg>
+          </button>
         </div>
       ) : !notice ? (
         <p className="shelf-empty">
@@ -118,24 +140,6 @@ function Shelf({
           <button onClick={props.onControls}>Review content controls</button>
         </p>
       ) : null}
-      {!loading && !error && (canPrevious || canNext) && (
-        <div className="shelf-navigation" aria-label={`${name} scrolling`}>
-          <button
-            aria-label={`Previous ${name} stories`}
-            disabled={!canPrevious}
-            onClick={() => scrollShelf(-1)}
-          >
-            Previous
-          </button>
-          <button
-            aria-label={`Next ${name} stories`}
-            disabled={!canNext}
-            onClick={() => scrollShelf(1)}
-          >
-            Next
-          </button>
-        </div>
-      )}
       {!loading && notice && (
         <p role="status">
           {notice}{" "}

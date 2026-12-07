@@ -1093,13 +1093,50 @@ dialog > .tabs {
   justify-content: flex-end;
 }
 
+.shelf-row {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: var(--control-height) minmax(0, 1fr) var(
+      --control-height
+    );
+  gap: var(--space-2);
+  --shelf-cover-width: calc(
+    (
+        100cqw - 2 * var(--control-height) - 2 * var(--space-2) - 6 *
+          var(--space-4)
+      ) /
+      7
+  );
+}
 .shelf-track {
+  min-width: 0;
   overflow-x: auto;
+}
+.shelf-arrow {
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  align-self: start;
+  margin-top: calc(var(--shelf-cover-width) * 0.75 - var(--control-height) / 2);
+}
+.shelf-arrow:disabled {
+  cursor: default;
+}
+.shelf-arrow svg {
+  width: var(--space-6);
+  height: var(--space-6);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .shelf-track .grid {
   grid-template-columns: none;
   grid-auto-flow: column;
-  grid-auto-columns: calc((100% - 6 * var(--space-4)) / 7);
+  grid-auto-columns: var(--shelf-cover-width);
 }
 .catalog-pagination {
   display: grid;
@@ -1111,17 +1148,11 @@ dialog > .tabs {
   display: none;
 }
 @media (width < 1200px) {
-  .shelf-track .grid {
-    grid-auto-columns: 140px;
+  .shelf-row {
+    --shelf-cover-width: 140px;
   }
 }
 
 .shelf-track .titlecard:focus-visible {
   outline-offset: -2px;
-}
-
-.shelf-navigation {
-  display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
 }

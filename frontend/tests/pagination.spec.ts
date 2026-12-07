@@ -47,6 +47,7 @@ test("home shelves display all fetched titles in one horizontal row", async ({
     [1440, 1000],
     [768, 1024],
     [390, 844],
+    [320, 844],
   ]) {
     await page.setViewportSize({ width, height });
     // End can start native scrolling; resize can adjust it between protocol
@@ -59,6 +60,11 @@ test("home shelves display all fetched titles in one horizontal row", async ({
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       );
     });
+    // Resize may preserve a native keyboard scroll still settling from the
+    // previous viewport. Start each independent geometry check at the boundary.
+    await shelf.locator(".shelf-track").evaluate((e) =>
+      e.scrollTo({ left: 0, behavior: "instant" }),
+    );
     const tops = await shelf
       .locator(".cover")
       .evaluateAll((covers) =>
@@ -66,7 +72,7 @@ test("home shelves display all fetched titles in one horizontal row", async ({
       );
     expect(tops.at(-1)).toBe(tops[0]);
     expect(new Set(tops).size).toBe(1);
-    if (width < 960) {
+    if (width < 960 && width >= 390) {
       const tabs = await page
         .locator(".toolbar > .tabs button")
         .evaluateAll((buttons) =>
@@ -86,18 +92,59 @@ test("home shelves display all fetched titles in one horizontal row", async ({
     const track = shelf.getByRole("group", {
       name: "Shoujo essentials stories",
     });
-    await expect(
-      shelf.getByRole("button", { name: "Previous Shoujo essentials stories" }),
-    ).toBeDisabled();
+    const previous = shelf.getByRole("button", {
+      name: "Previous Shoujo essentials stories",
+    });
+    const next = shelf.getByRole("button", {
+      name: "Next Shoujo essentials stories",
+    });
+    for (const control of [previous, next]) {
+      await expect(control).toHaveText("");
+      await expect(control.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+    }
+    const geometry = await shelf.evaluate((element) => {
+      const rect = (selector: string) => {
+        const r = element.querySelector(selector)!.getBoundingClientRect();
+        return {
+          left: r.left,
+          right: r.right,
+          width: r.width,
+          height: r.height,
+          center: r.top + r.height / 2,
+        };
+      };
+      return {
+        previous: rect(".shelf-arrow:first-child"),
+        next: rect(".shelf-arrow:last-child"),
+        track: rect(".shelf-track"),
+        cover: rect(".cover"),
+      };
+    });
+    expect(geometry.previous.right).toBeLessThanOrEqual(geometry.track.left);
+    expect(geometry.next.left).toBeGreaterThanOrEqual(geometry.track.right);
+    for (const control of [geometry.previous, geometry.next]) {
+      expect(control.width).toBeGreaterThanOrEqual(44);
+      expect(control.height).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(control.center - geometry.cover.center)).toBeLessThan(1);
+    }
+    await expect(previous).toBeDisabled();
+    await expect(previous).toHaveCSS("cursor", "default");
     await shelf
       .getByRole("button", { name: "Next Shoujo essentials stories" })
       .click();
     await expect
       .poll(() => track.evaluate((e) => e.scrollLeft))
       .toBeGreaterThan(0);
+    await expect(previous).toBeEnabled();
+    await previous.focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => track.evaluate((e) => e.scrollLeft)).toBe(0);
     await track.focus();
-    await page.keyboard.press("End");
-    await track.evaluate((e) => (e.scrollLeft = e.scrollWidth));
+    await page.keyboard.press("ArrowRight");
+    await expect
+      .poll(() => track.evaluate((e) => e.scrollLeft))
+      .toBeGreaterThan(0);
+    await track.evaluate((e) => e.scrollTo({ left: e.scrollWidth, behavior: "instant" }));
     expect(await track.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
     expect(
       await page.evaluate(
