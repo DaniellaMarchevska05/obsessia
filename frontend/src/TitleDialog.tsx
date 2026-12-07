@@ -1,3 +1,4 @@
+import { isMangaUpdatesUrl, isMangaUpdatesSource } from "./sourceLinks";
 import Markdown, { defaultUrlTransform } from "react-markdown";
 import { useEffect, useState, type ComponentProps } from "react";
 import { Modal } from "./Modal";
@@ -10,7 +11,8 @@ function synopsisUrl(url: string, key: string): string | undefined {
   // Retain react-markdown's sanitization, then restrict links to absolute web
   // URLs. Image sources never reach the DOM, even inside a closed disclosure.
   const safe = defaultUrlTransform(url);
-  if (key !== "href" || !/^https?:\/\//i.test(safe)) return undefined;
+  if (key !== "href" || !/^https?:\/\//i.test(safe) || isMangaUpdatesUrl(safe))
+    return undefined;
   try {
     const parsed = new URL(safe);
     return parsed.protocol === "http:" || parsed.protocol === "https:"
@@ -76,19 +78,19 @@ function TitleEditor({
               </small>
             </p>
           ) : null}
-          {selected.sources.map((s, i) => (
-            <p key={i}>
-              <a
-                href={/^https?:/.test(s.url) ? s.url : undefined}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {s.provider.toLowerCase() === "mangaupdates"
-                  ? "MangaUpdates"
-                  : s.provider}
-              </a>
-            </p>
-          ))}
+          {selected.sources
+            .filter((s) => !isMangaUpdatesSource(s))
+            .map((s, i) => (
+              <p key={i}>
+                <a
+                  href={/^https?:/.test(s.url) ? s.url : undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {s.provider}
+                </a>
+              </p>
+            ))}
         </div>
       </div>
       <details className="synopsis">

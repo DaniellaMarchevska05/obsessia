@@ -757,15 +757,7 @@ function App() {
           <button onClick={() => setLegal("Privacy")}>Privacy</button>
           <button onClick={() => setLegal("Terms")}>Terms</button>Obsessia ·
           Manga, manhwa and manhua.
-          <span>
-            <a
-              href="https://www.mangaupdates.com/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              MangaUpdates
-            </a>
-          </span>
+          <span>Catalog: MangaUpdates</span>
         </footer>
       </main>
       {legal && (

@@ -44,7 +44,9 @@ Keep configuration instructions, provider diagnostics, retrieval mechanics, scor
 
 Provider descriptions can contain Markdown. Render that formatting as readable paragraphs, emphasis, headings and safe links; do not dump markup into a plain paragraph or rewrite the story. Keep synopses collapsed by default, give expanded prose the full dialog width, and prevent embedded HTML or images from executing or loading.
 
-Explain recommendations using observed preferences and title facts. Keep content-rating cautions, source links, privacy information and uncertainty about identification. Do not label internal ranking scores as enjoyment percentages. Describe image capabilities as attempts, not guaranteed availability or identification. Use ordinary language for content ratings and alternate titles.
+Explain recommendations using observed preferences and title facts. Keep content-rating cautions, publisher and supplementary-provider links, privacy information and uncertainty about identification. Do not label internal ranking scores as enjoyment percentages. Describe image capabilities as attempts, not guaranteed availability or identification. Use ordinary language for content ratings and alternate titles.
+
+Credit MangaUpdates once in the footer as plain text (`Catalog: MangaUpdates`). Do not render outbound MangaUpdates links in title sources or synopses; preserve synopsis link labels as ordinary text. Match actual hostnames and subdomains, not URL substrings. Preserve backend provenance, cover images and other publisher/provider links.
 
 ## Accessibility and responsive acceptance
 

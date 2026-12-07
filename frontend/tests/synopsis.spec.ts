@@ -97,7 +97,8 @@ test("safe Markdown formatting stays spoiler-closed, full width and free of imag
     page
       .getByRole("dialog")
       .getByRole("link", { name: "MangaUpdates", exact: true }),
-  ).toHaveAttribute("href", "https://example.test/source");
+  ).toHaveCount(0);
+
   for (const [width, height] of [
     [1440, 1000],
     [768, 1024],

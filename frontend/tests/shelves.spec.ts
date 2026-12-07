@@ -158,7 +158,7 @@ test("shelf failures retry independently and content opt-out removes all denied 
     );
 });
 
-test("title credits use provider names and retain source links with footer metadata credit", async ({
+test("title credits omit MangaUpdates links and preserve other sources with plain footer credit", async ({
   page,
 }) => {
   const item = {
@@ -187,14 +187,15 @@ test("title credits use provider names and retain source links with footer metad
     });
   });
   await page.goto("/");
+  await expect(page.locator("footer")).toContainText("Catalog: MangaUpdates");
   await expect(
     page.locator("footer").getByRole("link", { name: "MangaUpdates" }),
-  ).toHaveAttribute("href", "https://www.mangaupdates.com/");
+  ).toHaveCount(0);
   await page.locator(".titlecard").first().click();
   const dialog = page.getByRole("dialog");
   await expect(
     dialog.getByRole("link", { name: "MangaUpdates", exact: true }),
-  ).toHaveAttribute("href", item.sources[0].url);
+  ).toHaveCount(0);
   await expect(
     dialog.getByRole("link", { name: "Other provider", exact: true }),
   ).toHaveAttribute("href", item.sources[1].url);
