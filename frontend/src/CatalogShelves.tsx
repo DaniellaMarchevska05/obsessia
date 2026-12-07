@@ -1,3 +1,4 @@
+import { Alert } from "./Alert";
 import { catalogNotice } from "./readerNotices";
 import { useEffect, useState, useRef } from "react";
 import { useRequests } from "./requests";
@@ -94,10 +95,15 @@ function Shelf({
           Loading {name.toLowerCase()}…
         </div>
       ) : error ? (
-        <p role="alert">
-          {error}{" "}
-          <button onClick={() => setReload((x) => x + 1)}>Retry {name}</button>
-        </p>
+        <Alert
+          actions={
+            <button onClick={() => setReload((x) => x + 1)}>
+              Retry {name}
+            </button>
+          }
+        >
+          {error}
+        </Alert>
       ) : visible.length ? (
         <div className="shelf-row">
           <button
@@ -141,12 +147,16 @@ function Shelf({
         </p>
       ) : null}
       {!loading && notice && (
-        <p role="status">
-          {notice}{" "}
-          <button onClick={() => setReload((x) => x + 1)}>
-            Try loading {name} again
-          </button>
-        </p>
+        <Alert
+          tone="notice"
+          actions={
+            <button onClick={() => setReload((x) => x + 1)}>
+              Try loading {name} again
+            </button>
+          }
+        >
+          {notice}
+        </Alert>
       )}
     </section>
   );

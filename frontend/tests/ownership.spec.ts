@@ -398,7 +398,7 @@ test("failed reading mutation retries its original payload inside the active mod
   await page.getByRole("button", { name: "Save reading" }).click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Retry operation" })
+    .getByRole("button", { name: "Try again" })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(writes).toBe(2);

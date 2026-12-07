@@ -1,3 +1,4 @@
+import { Alert } from "./Alert";
 import { isMangaUpdatesUrl, isMangaUpdatesSource } from "./sourceLinks";
 import Markdown, { defaultUrlTransform } from "react-markdown";
 import { useEffect, useState, type ComponentProps } from "react";
@@ -44,7 +45,7 @@ function TitleEditor({
   loading: boolean;
 }) {
   const request = useRequests();
-  const { run, error, busy, retry } = useOperation();
+  const { run, error, busy, retry, clearError, canRetry } = useOperation();
   return (
     <>
       <button
@@ -120,17 +121,23 @@ function TitleEditor({
         </div>
       </details>
       {error && (
-        <p role="alert">
+        <Alert
+          actions={
+            canRetry ? (
+              <button type="button" onClick={retry}>
+                Try again
+              </button>
+            ) : undefined
+          }
+        >
           {error}
-          <button type="button" onClick={retry}>
-            Retry operation
-          </button>
-        </p>
+        </Alert>
       )}
       {user ? (
         <>
           <form
             className="entryform"
+            onChange={clearError}
             onSubmit={(e) => {
               e.preventDefault();
               const d = new FormData(e.currentTarget);
@@ -356,12 +363,15 @@ export function TitleDialog(props: Props) {
           </button>
           <h2 id="title-title">Story details</h2>
           {error ? (
-            <p role="alert">
+            <Alert
+              actions={
+                <button onClick={() => setRetry((x) => x + 1)}>
+                  Retry details
+                </button>
+              }
+            >
               {error}
-              <button onClick={() => setRetry((x) => x + 1)}>
-                Retry details
-              </button>
-            </p>
+            </Alert>
           ) : (
             <p role="status">Loading title and saved reading…</p>
           )}

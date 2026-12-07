@@ -1,3 +1,4 @@
+import { Alert } from "./Alert";
 import { CatalogPagination } from "./CatalogPagination";
 import { catalogNotice } from "./readerNotices";
 import { CatalogShelves, editorialShelves } from "./CatalogShelves";
@@ -405,39 +406,47 @@ function App() {
             </div>
           )}
         </div>
-        {bootstrapError && (
-          <p role="alert">
-            {bootstrapError}
-            <button onClick={() => setBootstrapReload((x) => x + 1)}>
-              Retry session
-            </button>
-          </p>
-        )}
-        {tasteError && (
-          <p role="alert" className="message error">
-            {tasteError}{" "}
-            <button onClick={() => setTasteReload((value) => value + 1)}>
-              Retry preferences
-            </button>
-          </p>
-        )}
-        {mutationError && (
-          <p role="alert" className="message error">
-            {mutationError}{" "}
-            <button onClick={retryMutation}>Retry sign out</button>
-          </p>
-        )}
-        {error && (
-          <div role="alert" className="message error">
-            {error}
-            <button onClick={() => setReload((x) => x + 1)}>Retry</button>
-          </div>
-        )}
-        {notice && (
-          <p role="status" className="message">
-            {notice}
-          </p>
-        )}
+        <div className="feedback-stack">
+          {bootstrapError && (
+            <Alert
+              actions={
+                <button onClick={() => setBootstrapReload((x) => x + 1)}>
+                  Retry session
+                </button>
+              }
+            >
+              {bootstrapError}
+            </Alert>
+          )}
+          {tasteError && (
+            <Alert
+              actions={
+                <button onClick={() => setTasteReload((value) => value + 1)}>
+                  Retry preferences
+                </button>
+              }
+            >
+              {tasteError}
+            </Alert>
+          )}
+          {mutationError && (
+            <Alert
+              actions={<button onClick={retryMutation}>Retry sign out</button>}
+            >
+              {mutationError}
+            </Alert>
+          )}
+          {error && (
+            <Alert
+              actions={
+                <button onClick={() => setReload((x) => x + 1)}>Retry</button>
+              }
+            >
+              {error}
+            </Alert>
+          )}
+          {notice && <Alert tone="success">{notice}</Alert>}
+        </div>
         {protectedPage ? (
           <section className="empty">
             <h2>Sign in to your library</h2>
@@ -533,19 +542,22 @@ function App() {
                   <section className="controls">
                     <h3>Your boundaries, your choice.</h3>
                     {preferenceError && (
-                      <p role="alert">
+                      <Alert
+                        actions={
+                          <button
+                            onClick={() =>
+                              updateContent(
+                                "allow_unknown",
+                                tasteDraft.current.allow_unknown,
+                              )
+                            }
+                          >
+                            Retry content controls
+                          </button>
+                        }
+                      >
                         {preferenceError}
-                        <button
-                          onClick={() =>
-                            updateContent(
-                              "allow_unknown",
-                              tasteDraft.current.allow_unknown,
-                            )
-                          }
-                        >
-                          Retry content controls
-                        </button>
-                      </p>
+                      </Alert>
                     )}
                     <p>
                       BL is separate from adult content. Many stories have no
@@ -675,12 +687,16 @@ function App() {
                         />
                       )}
                     {catalogMessage && view === "for-you" && (
-                      <p role="status">
-                        {catalogMessage}{" "}
-                        <button onClick={() => setReload((x) => x + 1)}>
-                          Try loading stories again
-                        </button>
-                      </p>
+                      <Alert
+                        tone="notice"
+                        actions={
+                          <button onClick={() => setReload((x) => x + 1)}>
+                            Try loading stories again
+                          </button>
+                        }
+                      >
+                        {catalogMessage}
+                      </Alert>
                     )}
                   </section>
                 )}

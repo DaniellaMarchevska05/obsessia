@@ -62,9 +62,9 @@ test("home shelves display all fetched titles in one horizontal row", async ({
     });
     // Resize may preserve a native keyboard scroll still settling from the
     // previous viewport. Start each independent geometry check at the boundary.
-    await shelf.locator(".shelf-track").evaluate((e) =>
-      e.scrollTo({ left: 0, behavior: "instant" }),
-    );
+    await shelf
+      .locator(".shelf-track")
+      .evaluate((e) => e.scrollTo({ left: 0, behavior: "instant" }));
     const tops = await shelf
       .locator(".cover")
       .evaluateAll((covers) =>
@@ -144,7 +144,9 @@ test("home shelves display all fetched titles in one horizontal row", async ({
     await expect
       .poll(() => track.evaluate((e) => e.scrollLeft))
       .toBeGreaterThan(0);
-    await track.evaluate((e) => e.scrollTo({ left: e.scrollWidth, behavior: "instant" }));
+    await track.evaluate((e) =>
+      e.scrollTo({ left: e.scrollWidth, behavior: "instant" }),
+    );
     expect(await track.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
     expect(
       await page.evaluate(
@@ -251,7 +253,7 @@ test("expired continuation keeps existing cards and offers a fresh start", async
   await focused(page);
   await page.getByRole("button", { name: "Load more", exact: true }).click();
   await expect(page.locator(".titlecard")).toHaveCount(24);
-  await expect(page.getByRole("alert")).toHaveText(
+  await expect(page.getByRole("alert").locator(":scope > p")).toHaveText(
     "These results have expired. Refresh to continue browsing.",
   );
   await expect(
@@ -509,7 +511,7 @@ test("empty filtered pages retain continuation and mismatch offers refresh", asy
     }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Load more", exact: true }).click();
-  await expect(page.getByRole("alert")).toHaveText(
+  await expect(page.getByRole("alert").locator(":scope > p")).toHaveText(
     "These results have changed. Refresh to continue browsing.",
   );
   refresh = true;

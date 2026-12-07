@@ -1,3 +1,4 @@
+import { Alert } from "./Alert";
 import { catalogNotice } from "./readerNotices";
 import { useState } from "react";
 import { ApiError, StaleRequest, type Title } from "./api";
@@ -88,25 +89,41 @@ export function CatalogPagination({
     }
   }
   if (!cursor && !status && !error && !availabilityNotice) return null;
+  const moreAction =
+    !expired && cursor ? (
+      <button disabled={busy} onClick={loadMore}>
+        {busy
+          ? "Loading more…"
+          : error
+            ? "Try loading more again"
+            : "Load more"}
+      </button>
+    ) : null;
+  const refreshAction = <button onClick={onRestart}>Refresh stories</button>;
   return (
     <div className="catalog-pagination">
-      {error && <p role="alert">{error}</p>}
-      <p role="status" aria-live="polite">
-        {status}
-      </p>
-      {availabilityNotice && <p role="status">{availabilityNotice}</p>}
-      {expired || availabilityNotice ? (
-        <button onClick={onRestart}>Refresh stories</button>
-      ) : null}
-      {!expired && cursor ? (
-        <button disabled={busy} onClick={loadMore}>
-          {busy
-            ? "Loading more…"
-            : error
-              ? "Try loading more again"
-              : "Load more"}
-        </button>
-      ) : null}
+      {error && (
+        <Alert actions={expired ? refreshAction : moreAction}>{error}</Alert>
+      )}
+      {status && (
+        <p role="status" aria-live="polite">
+          {status}
+        </p>
+      )}
+      {availabilityNotice && (
+        <Alert
+          tone="notice"
+          actions={
+            <>
+              {!expired && refreshAction}
+              {!error && moreAction}
+            </>
+          }
+        >
+          {availabilityNotice}
+        </Alert>
+      )}
+      {!error && !availabilityNotice && moreAction}
     </div>
   );
 }

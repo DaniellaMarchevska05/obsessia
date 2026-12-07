@@ -1,8 +1,9 @@
+import { Alert } from "./Alert";
 import { catalogNotice } from "./readerNotices";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import type { User, Title } from "./api";
 import { StoryGrid, type Recommendation } from "./StoryGrid";
-import { useRequests, useOperation } from "./requests";
+import { useRequests, useOperation, UserInputError } from "./requests";
 function discoveryNotice(warnings: unknown, hasItems: boolean): string | null {
   const messages = Array.isArray(warnings) ? warnings : [];
   if (
@@ -61,7 +62,7 @@ function DiscoverySession({
   mode,
 }: Props & { mode: string }) {
   const api = useRequests(),
-    { run, busy, error, retry } = useOperation();
+    { run, busy, error, retry, clearError, canRetry } = useOperation();
   const [query, setQuery] = useState(""),
     [availabilityNotice, setAvailabilityNotice] = useState<string | null>(null),
     [thread, setThread] = useState<string>(),
@@ -70,12 +71,6 @@ function DiscoverySession({
     [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   return (
     <>
-      {error && (
-        <p role="alert">
-          {error}
-          <button onClick={retry}>Retry discovery</button>
-        </p>
-      )}
       <section className="conversation">
         {messages.length ? (
           messages.map((m, i) => (
@@ -108,6 +103,7 @@ function DiscoverySession({
           </button>
         ) : (
           <form
+            onChange={clearError}
             onSubmit={(e) => {
               e.preventDefault();
               const form = e.currentTarget;
@@ -117,9 +113,11 @@ function DiscoverySession({
                   const file = (
                     form.elements.namedItem("image") as HTMLInputElement
                   ).files?.[0];
-                  if (!file) throw Error("Choose an image first.");
+                  if (!file) throw new UserInputError("Choose an image first.");
                   if (file.size > 5 * 1024 * 1024)
-                    throw Error("Choose an image smaller than 5 MB.");
+                    throw new UserInputError(
+                      "Choose an image smaller than 5 MB.",
+                    );
                   const data = new FormData();
                   data.append("image", file);
                   data.append("query", query);
@@ -199,6 +197,19 @@ function DiscoverySession({
                 }
               />
             </label>
+            {error && (
+              <Alert
+                actions={
+                  canRetry ? (
+                    <button type="button" onClick={retry}>
+                      Retry discovery
+                    </button>
+                  ) : undefined
+                }
+              >
+                {error}
+              </Alert>
+            )}
             <button disabled={busy} className="primary">
               {busy
                 ? "Searching…"
@@ -213,7 +224,9 @@ function DiscoverySession({
       </section>
       {(availabilityNotice || messages.length > 0) && (
         <section className="discovery-results" aria-label="Discovery results">
-          {availabilityNotice && <p role="status">{availabilityNotice}</p>}
+          {availabilityNotice && (
+            <Alert tone="notice">{availabilityNotice}</Alert>
+          )}
           {messages.length > 0 && (
             <StoryGrid
               titles={titles}

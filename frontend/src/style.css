@@ -38,7 +38,9 @@
   --text: #202733;
   --text-muted: #5b6575;
   --border: #dce1e8;
-  --border-input: #7b8492;
+  --border-input: #8792a2;
+  --feedback-error-border: #d7a4aa;
+  --feedback-error-surface: #fff5f5;
   --accent: #b32735;
   --accent-hover: #8c1d29;
   --accent-subtle: #fff0f1;
@@ -95,7 +97,7 @@ button:active {
 }
 :focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: var(--space-1);
+  outline-offset: 1px;
 }
 a {
   color: inherit;
@@ -386,20 +388,52 @@ summary {
   margin-right: var(--rhythm-group);
   min-height: var(--control-height);
 }
-.message {
+.feedback {
+  display: grid;
+  gap: var(--rhythm-related);
+  min-width: 0;
   padding: var(--space-3);
-  margin-block: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   background: var(--surface-subtle);
-  font-size: var(--text-sm);
-  line-height: var(--leading-base);
-  overflow-wrap: anywhere;
 }
-.error {
-  border-left: var(--space-1) solid var(--accent);
+.feedback--error {
+  border-color: var(--feedback-error-border);
+  background: var(--feedback-error-surface);
 }
-[role="alert"] button,
-.message button {
-  margin-left: var(--space-2);
+.feedback p {
+  color: var(--text);
+  line-height: var(--leading-sm);
+}
+.feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rhythm-related);
+}
+.feedback-actions button {
+  background: var(--surface);
+}
+.feedback-stack {
+  display: grid;
+  gap: var(--rhythm-related);
+  margin-bottom: var(--rhythm-component);
+}
+.feedback-stack:empty {
+  display: none;
+}
+main > .feedback {
+  margin-bottom: var(--rhythm-component);
+}
+.controls > .feedback {
+  margin-bottom: var(--rhythm-related);
+}
+.shelf-row + .feedback,
+.shelf > .feedback + .feedback {
+  margin-top: var(--rhythm-component);
+}
+.field-error {
+  color: var(--accent);
 }
 label {
   display: block;
@@ -422,6 +456,9 @@ select {
   font-size: var(--text-base);
   line-height: var(--leading-base);
   font-weight: var(--weight-regular);
+}
+input:not([type="checkbox"])[aria-invalid="true"] {
+  border-color: var(--accent);
 }
 label > input:not([type="checkbox"]),
 label > textarea,
@@ -866,11 +903,20 @@ dialog > h2 {
 }
 .auth-form h2 {
   padding-right: var(--space-8);
-  font-size: var(--text-xl);
-  line-height: var(--leading-xl);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: var(--weight-semibold);
 }
 .auth-actions > .primary {
   width: 100%;
+}
+.auth-switch .text-action {
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
+}
+.auth-switch .text-action:hover {
+  color: var(--accent);
+  background: transparent;
 }
 .auth-switch {
   display: flex;
