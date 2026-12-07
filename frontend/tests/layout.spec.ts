@@ -119,7 +119,9 @@ test("navigation remains clickable through desktop tablet mobile resize and long
           exact: true,
         });
         await expect(remove).toHaveText("Remove from shelf");
-        await expect(remove).toHaveAccessibleName(`Remove from shelf: ${title.title}`);
+        await expect(remove).toHaveAccessibleName(
+          `Remove from shelf: ${title.title}`,
+        );
       }
       await noOverflow(page);
       await capture(page, `${width}-${name}`);
@@ -164,7 +166,7 @@ test("auth geometry and keyboard remain usable at desktop tablet and mobile widt
       expect(Math.abs(field.width - primary.width)).toBeLessThan(1);
       expect(Math.round(field.x - box.x)).toBe(25); // 24px padding + 1px border
       const mode = (await dialog.locator(".auth-switch").boundingBox())!;
-      expect(mode.y - primary.y - primary.height).toBeGreaterThanOrEqual(24);
+      expect(mode.y - primary.y - primary.height).toBe(8);
       if (register)
         await expect(
           page.getByLabel("Password", { exact: true }),

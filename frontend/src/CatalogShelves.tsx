@@ -1,5 +1,6 @@
+import { Alert } from "./Alert";
 import { catalogNotice } from "./readerNotices";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRequests } from "./requests";
 import { StaleRequest, type Title, type Taste } from "./api";
 import { StoryGrid } from "./StoryGrid";
@@ -15,6 +16,10 @@ function Shelf({
   ...props
 }: Props & { name: string; shelf: string }) {
   const request = useRequests();
+  const track = useRef<HTMLDivElement>(null);
+  const [canPrevious, setCanPrevious] = useState(false);
+  const [canNext, setCanNext] = useState(false);
+
   const [items, setItems] = useState<Title[]>([]),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
@@ -50,6 +55,32 @@ function Shelf({
       active = false;
     };
   }, [reload]);
+  useEffect(() => {
+    const element = track.current;
+    if (!element) return;
+    const update = () => {
+      setCanPrevious(element.scrollLeft > 2);
+      setCanNext(
+        element.scrollLeft + element.clientWidth < element.scrollWidth - 2,
+      );
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    element.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("scroll", update);
+    };
+  }, [items, loading]);
+  const scrollShelf = (direction: number) => {
+    const element = track.current;
+    if (element)
+      element.scrollBy({
+        left: direction * element.clientWidth * 0.85,
+        behavior: "auto",
+      });
+  };
   const visible = items;
   return (
     <section className="shelf" aria-label={name}>
@@ -64,17 +95,50 @@ function Shelf({
           Loading {name.toLowerCase()}…
         </div>
       ) : error ? (
-        <p role="alert">
-          {error}{" "}
-          <button onClick={() => setReload((x) => x + 1)}>Retry {name}</button>
-        </p>
+        <Alert
+          actions={
+            <button onClick={() => setReload((x) => x + 1)}>
+              Retry {name}
+            </button>
+          }
+        >
+          {error}
+        </Alert>
       ) : visible.length ? (
-        <div className="shelf-track">
-          <StoryGrid
-            titles={visible.slice(0, 7)}
-            recommendations={[]}
-            onSelect={props.onSelect}
-          />
+        <div className="shelf-row">
+          <button
+            className="shelf-arrow"
+            aria-label={`Previous ${name} stories`}
+            disabled={!canPrevious}
+            onClick={() => scrollShelf(-1)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="m14 6-6 6 6 6" />
+            </svg>
+          </button>
+          <div
+            ref={track}
+            className="shelf-track"
+            tabIndex={0}
+            role="group"
+            aria-label={`${name} stories`}
+          >
+            <StoryGrid
+              titles={visible}
+              recommendations={[]}
+              onSelect={props.onSelect}
+            />
+          </div>
+          <button
+            className="shelf-arrow"
+            aria-label={`Next ${name} stories`}
+            disabled={!canNext}
+            onClick={() => scrollShelf(1)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="m10 6 6 6-6 6" />
+            </svg>
+          </button>
         </div>
       ) : !notice ? (
         <p className="shelf-empty">
@@ -83,12 +147,16 @@ function Shelf({
         </p>
       ) : null}
       {!loading && notice && (
-        <p role="status">
-          {notice}{" "}
-          <button onClick={() => setReload((x) => x + 1)}>
-            Try loading {name} again
-          </button>
-        </p>
+        <Alert
+          tone="notice"
+          actions={
+            <button onClick={() => setReload((x) => x + 1)}>
+              Try loading {name} again
+            </button>
+          }
+        >
+          {notice}
+        </Alert>
       )}
     </section>
   );

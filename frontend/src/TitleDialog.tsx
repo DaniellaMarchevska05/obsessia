@@ -1,3 +1,6 @@
+import { Alert } from "./Alert";
+import { isMangaUpdatesUrl, isMangaUpdatesSource } from "./sourceLinks";
+import Markdown, { defaultUrlTransform } from "react-markdown";
 import { useEffect, useState, type ComponentProps } from "react";
 import { Modal } from "./Modal";
 import { useRequests, useOperation } from "./requests";
@@ -5,6 +8,21 @@ import { StaleRequest, type Taste } from "./api";
 import type { Dispatch, SetStateAction } from "react";
 import { type Title, type Entry, type Collection, type User } from "./api";
 import { Cover } from "./Cover";
+function synopsisUrl(url: string, key: string): string | undefined {
+  // Retain react-markdown's sanitization, then restrict links to absolute web
+  // URLs. Image sources never reach the DOM, even inside a closed disclosure.
+  const safe = defaultUrlTransform(url);
+  if (key !== "href" || !/^https?:\/\//i.test(safe) || isMangaUpdatesUrl(safe))
+    return undefined;
+  try {
+    const parsed = new URL(safe);
+    return parsed.protocol === "http:" || parsed.protocol === "https:"
+      ? safe
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
 function TitleEditor({
   setAuth,
   selected,
@@ -27,7 +45,7 @@ function TitleEditor({
   loading: boolean;
 }) {
   const request = useRequests();
-  const { run, error, busy, retry } = useOperation();
+  const { run, error, busy, retry, clearError, canRetry } = useOperation();
   return (
     <>
       <button
@@ -61,37 +79,65 @@ function TitleEditor({
               </small>
             </p>
           ) : null}
-          <details>
-            <summary>Read synopsis (may contain spoilers)</summary>
-            <p>{selected.description || "No synopsis available."}</p>
-          </details>
-          {selected.sources.map((s, i) => (
-            <p key={i}>
-              <a
-                href={/^https?:/.test(s.url) ? s.url : undefined}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {s.provider.toLowerCase() === "mangaupdates"
-                  ? "MangaUpdates"
-                  : s.provider}
-              </a>
-            </p>
-          ))}
+          {selected.sources
+            .filter((s) => !isMangaUpdatesSource(s))
+            .map((s, i) => (
+              <p key={i}>
+                <a
+                  href={/^https?:/.test(s.url) ? s.url : undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {s.provider}
+                </a>
+              </p>
+            ))}
         </div>
       </div>
+      <details className="synopsis">
+        <summary>
+          Synopsis <small>May contain spoilers</small>
+        </summary>
+        <div className="synopsis-content">
+          <Markdown
+            skipHtml
+            urlTransform={synopsisUrl}
+            components={{
+              a: ({ href, children }) =>
+                href ? (
+                  <a href={href} target="_blank" rel="noopener noreferrer">
+                    {children}
+                  </a>
+                ) : (
+                  <span>{children}</span>
+                ),
+              img: ({ alt }) => (alt ? <span>{alt}</span> : null),
+            }}
+          >
+            {selected.description?.trim()
+              ? selected.description
+              : "No synopsis available."}
+          </Markdown>
+        </div>
+      </details>
       {error && (
-        <p role="alert">
+        <Alert
+          actions={
+            canRetry ? (
+              <button type="button" onClick={retry}>
+                Try again
+              </button>
+            ) : undefined
+          }
+        >
           {error}
-          <button type="button" onClick={retry}>
-            Retry operation
-          </button>
-        </p>
+        </Alert>
       )}
       {user ? (
         <>
           <form
             className="entryform"
+            onChange={clearError}
             onSubmit={(e) => {
               e.preventDefault();
               const d = new FormData(e.currentTarget);
@@ -186,48 +232,50 @@ function TitleEditor({
               </button>
             </div>
           </form>
-          <label>
-            Add to collection
-            <select
-              defaultValue=""
-              onChange={(e) => {
-                if (e.target.value)
-                  run(async () => {
-                    await request(
-                      `/collections/${e.target.value}/titles/${encodeURIComponent(selected.id)}`,
-                      "PUT",
-                    );
-                    setNotice("Added to collection.");
-                    setSelected(null);
-                  });
-              }}
-            >
-              <option value="">Choose a shelf</option>
-              {collections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="tabs">
-            {["like", "dislike", "not_interested"].map((signal) => (
-              <button
-                key={signal}
-                onClick={() =>
-                  run(async () => {
-                    await request("/feedback", "POST", {
-                      title_id: selected.id,
-                      signal,
+          <div className="title-collection">
+            <label>
+              Add to collection
+              <select
+                defaultValue=""
+                onChange={(e) => {
+                  if (e.target.value)
+                    run(async () => {
+                      await request(
+                        `/collections/${e.target.value}/titles/${encodeURIComponent(selected.id)}`,
+                        "PUT",
+                      );
+                      setNotice("Added to collection.");
+                      setSelected(null);
                     });
-                    setNotice("Feedback saved.");
-                    setSelected(null);
-                  })
-                }
+                }}
               >
-                {signal.replaceAll("_", " ")}
-              </button>
-            ))}
+                <option value="">Choose a shelf</option>
+                {collections.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="tabs">
+              {["like", "dislike", "not_interested"].map((signal) => (
+                <button
+                  key={signal}
+                  onClick={() =>
+                    run(async () => {
+                      await request("/feedback", "POST", {
+                        title_id: selected.id,
+                        signal,
+                      });
+                      setNotice("Feedback saved.");
+                      setSelected(null);
+                    })
+                  }
+                >
+                  {signal.replaceAll("_", " ")}
+                </button>
+              ))}
+            </div>
           </div>
         </>
       ) : (
@@ -292,7 +340,11 @@ export function TitleDialog(props: Props) {
     };
   }, [retry]);
   return (
-    <Modal labelledBy="title-title" onClose={() => props.setSelected(null)}>
+    <Modal
+      className="title-dialog"
+      labelledBy="title-title"
+      onClose={() => props.setSelected(null)}
+    >
       {data ? (
         <TitleEditor
           {...props}
@@ -311,12 +363,15 @@ export function TitleDialog(props: Props) {
           </button>
           <h2 id="title-title">Story details</h2>
           {error ? (
-            <p role="alert">
+            <Alert
+              actions={
+                <button onClick={() => setRetry((x) => x + 1)}>
+                  Retry details
+                </button>
+              }
+            >
               {error}
-              <button onClick={() => setRetry((x) => x + 1)}>
-                Retry details
-              </button>
-            </p>
+            </Alert>
           ) : (
             <p role="status">Loading title and saved reading…</p>
           )}

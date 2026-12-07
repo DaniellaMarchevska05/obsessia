@@ -1,3 +1,4 @@
+import { Alert } from "./Alert";
 import { useRequests, useOperation } from "./requests";
 import type { Dispatch, SetStateAction, ReactNode } from "react";
 import type { Collection, Title } from "./api";
@@ -13,17 +14,21 @@ export function CollectionsPage({
   cards: (titles: Title[]) => ReactNode;
 }) {
   const request = useRequests();
-  const { run, error, busy, retry } = useOperation();
+  const { run, error, busy, retry, clearError, canRetry } = useOperation();
   return (
     <>
       {error && (
-        <p role="alert">
+        <Alert
+          actions={
+            canRetry ? <button onClick={retry}>Try again</button> : undefined
+          }
+        >
           {error}
-          <button onClick={retry}>Retry operation</button>
-        </p>
+        </Alert>
       )}
       <form
         className="collection-form"
+        onChange={clearError}
         onSubmit={(e) => {
           e.preventDefault();
           const f = e.currentTarget;
@@ -83,6 +88,7 @@ export function CollectionsPage({
         >
           <form
             className="collection-form"
+            onChange={clearError}
             onSubmit={(e) => {
               e.preventDefault();
               const d = new FormData(e.currentTarget);

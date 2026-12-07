@@ -1,3 +1,4 @@
+import { Alert } from "./Alert";
 import { useRequests, useOperation } from "./requests";
 import type { Dispatch, SetStateAction } from "react";
 import { type Taste } from "./api";
@@ -13,10 +14,11 @@ export function TastePage({
   loading: boolean;
 }) {
   const request = useRequests();
-  const { run, error, busy, retry } = useOperation();
+  const { run, error, busy, retry, clearError, canRetry } = useOperation();
   return (
     <form
       className="taste"
+      onChange={clearError}
       onSubmit={(e) => {
         e.preventDefault();
         run(async () => {
@@ -39,14 +41,6 @@ export function TastePage({
         });
       }}
     >
-      {error && (
-        <p role="alert">
-          {error}
-          <button type="button" onClick={retry}>
-            Retry save
-          </button>
-        </p>
-      )}
       {(
         [
           "preferred_genres",
@@ -118,6 +112,19 @@ export function TastePage({
           BL is separate from adult content. Choose what you want to include.
         </p>
       </fieldset>
+      {error && (
+        <Alert
+          actions={
+            canRetry ? (
+              <button type="button" onClick={retry}>
+                Retry save
+              </button>
+            ) : undefined
+          }
+        >
+          {error}
+        </Alert>
+      )}
       <button className="primary" disabled={loading || busy}>
         Save my taste
       </button>

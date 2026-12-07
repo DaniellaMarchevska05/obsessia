@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { api, StaleRequest, sessionVersion, subscribeSession } from "./api";
+import {
+  api,
+  ApiError,
+  StaleRequest,
+  sessionVersion,
+  subscribeSession,
+} from "./api";
+// Only curated local validation messages may cross the operation error boundary.
+export class UserInputError extends Error {}
+
 export function useRequests() {
   const controller = useRef(new AbortController());
   useEffect(() => {
@@ -59,7 +68,11 @@ export function useOperation() {
         id === operation.current &&
         !(e instanceof StaleRequest)
       ) {
-        setError(e instanceof Error ? e.message : "Request failed.");
+        setError(
+          e instanceof ApiError || e instanceof UserInputError
+            ? e.message
+            : "Something went wrong. Please try again.",
+        );
       }
     } finally {
       pending.current.delete(id);
@@ -71,6 +84,12 @@ export function useOperation() {
     busy,
     error,
     run,
+    // Editing dismisses a failed retry without changing active request ownership.
+    canRetry: retry.current?.owner === sessionVersion(),
+    clearError: () => {
+      retry.current = null;
+      if (alive.current) setError("");
+    },
     retry: () => {
       const task = retry.current;
       // Validate before invoking the closure: it may perform a destructive mutation.

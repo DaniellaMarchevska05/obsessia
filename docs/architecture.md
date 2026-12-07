@@ -20,6 +20,8 @@ flowchart LR
 
 `backend/app/domain.py` is the provider-independent contract. Each title contains its source identities, public provider URLs and attribution. `catalog/` handles MCP connections, transport lifecycle, pagination budgets, normalized records and conservative deduplication. `ai/` handles query intent, orchestration, optional model/retrieval calls and ranking. `storage.py` uses SQLAlchemy's async engines with PostgreSQL in deployment and SQLite for local trials. API authentication, validation and ownership checks never depend on an LLM.
 
+Browser catalog requests use an opaque continuation into a bounded, transient cursor store. A batch advances provider pages while preserving filtered buffers, duplicate tracking and replayable results. Query, effective profile and session bindings prevent a continuation from crossing browsing contexts. AI retrieval retains its existing independent request budgets. See [progressive catalog browsing](catalog-pagination.md) for caching, expiry and multi-worker requirements.
+
 User accounts, hashed sessions and owner-scoped JSON records are persisted. Library entries and collections retain snapshots of titles the user explicitly saves so personal records remain usable during provider outages. These are bounded by user actions, not a catalog mirror. Removing a library/collection record removes its snapshot when no other record retains it. Conversations retain a bounded window; uploads are not stored as permanent assets. Provider caches are transient and expire independently of personal records.
 
 ## Ranking

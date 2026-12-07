@@ -128,13 +128,11 @@ test("no image analysis is explained without diagnostics or a claimed match", as
   await expect(page.getByLabel("Image capabilities")).toContainText(
     "Reading text in images: Not available right now.",
   );
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "fixture.png",
-      mimeType: "image/png",
-      buffer: Buffer.from("test fixture"),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "fixture.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("test fixture"),
+  });
   await page
     .getByRole("button", { name: "Identify image", exact: true })
     .click();
@@ -145,4 +143,63 @@ test("no image analysis is explained without diagnostics or a claimed match", as
     "I could not identify this image.",
   );
   await expect(page.locator("main")).not.toContainText("SECRET");
+});
+
+test("malformed discovery stays safe while local image validation stays useful", async ({
+  page,
+}) => {
+  let imageRequests = 0;
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/identify-image") imageRequests++;
+    return route.fulfill({
+      json:
+        path === "/api/auth/me"
+          ? { user: { id: "copy", display_name: "Reader" } }
+          : path === "/api/taste"
+            ? taste
+            : path === "/api/discover"
+              ? {
+                  items: null,
+                  message: "PRIVATE_MALFORMED_CANARY",
+                  warnings: [],
+                  thread_id: "bad",
+                }
+              : { items: [] },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Find a story", exact: true }).click();
+  await page.getByLabel("Your story clues").fill("A quiet adventure");
+  await page.getByRole("button", { name: "Find my next chapter" }).click();
+  await expect(page.getByRole("alert").locator(":scope > p")).toHaveText(
+    "Something went wrong. Please try again.",
+  );
+  await expect(page.locator("main")).not.toContainText(
+    /PRIVATE_MALFORMED_CANARY|TypeError|Cannot read|properties of null/,
+  );
+  await page.getByRole("button", { name: "From an image" }).click();
+  const file = page.locator("input[type=file]");
+  // Bypass native required checking to exercise the explicit local guard.
+  await file.evaluate((element: HTMLInputElement) => {
+    element.required = false;
+  });
+  await page
+    .getByRole("button", { name: "Identify image", exact: true })
+    .click();
+  await expect(page.getByRole("alert").locator(":scope > p")).toHaveText(
+    "Choose an image first.",
+  );
+  await file.setInputFiles({
+    name: "large.png",
+    mimeType: "image/png",
+    buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
+  });
+  await page
+    .getByRole("button", { name: "Identify image", exact: true })
+    .click();
+  await expect(page.getByRole("alert").locator(":scope > p")).toHaveText(
+    "Choose an image smaller than 5 MB.",
+  );
+  expect(imageRequests).toBe(0);
 });

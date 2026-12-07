@@ -42,7 +42,7 @@ test("five bounded editorial shelves and focused View all preserve API ranking a
   for (const [, name] of shelves)
     await expect(
       page.getByRole("region", { name }).locator(".titlecard"),
-    ).toHaveCount(7);
+    ).toHaveCount(10);
   expect(queries).toHaveLength(5);
   expect(queries.map((q) => q.searchParams.get("shelf")).sort()).toEqual(
     shelves.map((s) => s[0]).sort(),
@@ -55,8 +55,10 @@ test("five bounded editorial shelves and focused View all preserve API ranking a
     expect(q.searchParams.has("query")).toBe(false);
     expect(q.searchParams.has("hidden_gems")).toBe(false);
   }
+  // Shared page-heading insets add 20px mobile / 28px desktop over the
+  // former Explore-only compression, while preserving the compact controls.
   expect((await page.locator(".cover").first().boundingBox())!.y).toBeLessThan(
-    info.project.name === "mobile" ? 360 : 280,
+    info.project.name === "mobile" ? 384 : 312,
   );
   await page.screenshot({
     path: `test-results/editorial-${info.project.name}.png`,
@@ -97,7 +99,7 @@ test("five bounded editorial shelves and focused View all preserve API ranking a
       page
         .getByRole("region", { name: "Shoujo essentials" })
         .locator(".titlecard"),
-    ).toHaveCount(7);
+    ).toHaveCount(10);
   }
   await page.getByRole("button", { name: "View all Popular BL" }).click();
   await page.getByRole("button", { name: "Manga", exact: true }).click();
@@ -158,7 +160,7 @@ test("shelf failures retry independently and content opt-out removes all denied 
     );
 });
 
-test("title credits use provider names and retain source links with footer metadata credit", async ({
+test("title credits omit MangaUpdates links and preserve other sources with plain footer credit", async ({
   page,
 }) => {
   const item = {
@@ -187,14 +189,15 @@ test("title credits use provider names and retain source links with footer metad
     });
   });
   await page.goto("/");
+  await expect(page.locator("footer")).toContainText("Catalog: MangaUpdates");
   await expect(
     page.locator("footer").getByRole("link", { name: "MangaUpdates" }),
-  ).toHaveAttribute("href", "https://www.mangaupdates.com/");
+  ).toHaveCount(0);
   await page.locator(".titlecard").first().click();
   const dialog = page.getByRole("dialog");
   await expect(
     dialog.getByRole("link", { name: "MangaUpdates", exact: true }),
-  ).toHaveAttribute("href", item.sources[0].url);
+  ).toHaveCount(0);
   await expect(
     dialog.getByRole("link", { name: "Other provider", exact: true }),
   ).toHaveAttribute("href", item.sources[1].url);
@@ -241,12 +244,10 @@ test("search trims whitespace and clearing a shelf search restores browse withou
     await expect(page.locator(".titlecard")).toHaveCount(1);
     const resultsPath = test.info().outputPath(`search-results-${width}.png`);
     await page.screenshot({ path: resultsPath, fullPage: true });
-    await test
-      .info()
-      .attach(`Search results ${width}`, {
-        path: resultsPath,
-        contentType: "image/png",
-      });
+    await test.info().attach(`Search results ${width}`, {
+      path: resultsPath,
+      contentType: "image/png",
+    });
     await search.fill("");
     await submit.click();
     await expect(

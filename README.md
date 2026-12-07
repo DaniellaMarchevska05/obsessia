@@ -4,6 +4,8 @@ Find your next obsession.
 
 A personal manga, manhwa and manhua discovery platform with first-class BL discovery, a reading library, visual collections, and grounded recommendations.
 
+Homepage shelves scroll through their fetched titles. Open a category with View all, then use Load more to keep browsing beyond the first batch.
+
 ## Run locally
 
 Requires Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22+, and Git. PostgreSQL is the deployment database; SQLite lets you try the full app without running additional services.
@@ -64,7 +66,7 @@ See [evaluation instructions](docs/evaluation.md) for browser tests, live catalo
 
 ## Architecture and limitations
 
-[Architecture](docs/architecture.md) · [Operations and security](docs/operations.md) · [Evaluation](docs/evaluation.md) · [Integration research](docs/integrations.md) · [Design system](docs/design-system.md) · [UI audit](docs/ui-audit.md) · [Delivery evidence](docs/delivery.md)
+[Architecture](docs/architecture.md) · [Operations and security](docs/operations.md) · [Evaluation](docs/evaluation.md) · [Integration research](docs/integrations.md) · [Design system](docs/design-system.md) · [Catalog pagination](docs/catalog-pagination.md) · [UI audit](docs/ui-audit.md) · [Delivery evidence](docs/delivery.md)
 
 The MVP is a discovery and personal tracking tool, not a chapter reader. It does not scrape chapters or promise licensed reading availability. Catalog metadata, external cover images and provider uptime remain upstream concerns. Provider attribution stays attached to every title; cover rights belong to their owners. No external covers are bundled in the repository. The editorial evaluation sample is small and must not be interpreted as population-wide quality evidence.
 

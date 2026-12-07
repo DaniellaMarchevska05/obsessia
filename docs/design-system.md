@@ -26,13 +26,35 @@ The executable tokens live at the start of `frontend/src/style.css`. Use semanti
 
 One-pixel borders, focus outlines, image aspect ratios, and optical wordmark tracking are deliberate exceptions to spacing increments. User-selected collection colors are data, not additional interface colors.
 
+## Spacing relationships
+
+Choose spacing by relationship, not by component coincidence. Keep the 4px base scale, with 8px steps for structural layout. A larger gap should mark a change of group or task.
+
+| Relationship | Intended rhythm |
+| --- | --- |
+| Label to control; heading to its description | 8px |
+| Short hint to its field; compact metadata | 4–8px |
+| Related controls and actions in the same row | 8px; allow wrapping |
+| Fields within a form; paragraph blocks | 16px |
+| Form group to its primary action; panel content groups | 24px |
+| Independent page sections | 32px desktop; 24px mobile |
+| Panel padding | 24px desktop; 16px mobile |
+| Authentication padding | 24px at every width, within the constrained dialog |
+
+The CSS roles are `--rhythm-tight` (4px), `--rhythm-related` (8px), `--rhythm-component` (16px), `--rhythm-group` (24px), `--rhythm-section` (32px, 24px on mobile), and `--panel-padding` (24px, 16px on mobile). Use the base scale for specific dimensions and the roles for relationships shared across components.
+
+Use a parent gap for repeated siblings where possible. Do not combine a parent gap with child margins that describe the same separation. Treat paragraph leading separately from paragraph spacing: compact labels and metadata use 16/20px leading; prose and inputs use 24px. Use explicit line-height tokens instead of browser defaults. Preserve 44px interactive targets without using their invisible padding as the sole spacing rule between unrelated groups.
+
+Page gutters and heading insets must agree across routes. Keep compact catalog navigation as a deliberate grouped control, not a reason to remove the page heading’s breathing room. A short page may leave unused canvas; do not stretch its form or inflate internal gaps to fill the screen. Dialogue content must fit and scroll at short viewport heights without losing its close control.
+
 ## Components and rhythm
 
-- **Page shell:** shared container and gutters, 24px page-heading rhythm, aligned content edges. The catalog uses compact 4/8px heading padding to keep covers near its filters; heading and tabs must wrap in normal flow. Do not spread short forms across the entire catalog width.
-- **Authentication:** 400px maximum outer dialog, 24px internal padding, full-width controls, 8px label/control gap and 24px between form blocks. One full-width primary submit; the mode switch is a subtle text action. Short viewports scroll inside the dialog and keep dismissal reachable.
+- **Page shell:** shared container and gutters, 24px page-heading rhythm, aligned content edges. The catalog keeps its search and filter controls compact within the shared page-heading rhythm; heading and tabs must wrap in normal flow. Do not spread short forms across the entire catalog width.
+- **Authentication:** 400px maximum outer dialog, 24px internal padding, full-width controls, 8px label/control gap, 16px between fields and 24px between form groups. Keep the subtle mode switch 8px below the primary action. One full-width primary submit; the mode switch is a subtle text action. Short viewports scroll inside the dialog and keep dismissal reachable.
 - **Forms:** visible sentence-case labels, associated hints, full-width fields within their columns. Group related controls with fieldsets. Use 16px field gaps; hint-bearing Taste fields and larger groups use 24px. Checkbox label and box share a generous hit target.
 - **Actions:** red primary for the principal submission; bordered secondary for supporting actions; text tertiary for mode changes, navigation and low-emphasis actions. Keep destructive actions distinct from primary actions.
 - **Catalog:** consistent 2:3 artwork, aligned title/metadata blocks, bounded card widths, and real provider attribution. Missing covers get an honest neutral fallback. Horizontal shelves are intentional local scroll regions; the document itself must not scroll horizontally.
+- **Progressive browsing:** homepage shelves show the fetched batch in a local horizontal scroll region. Use icon-only chevrons at the left and right ends of the cover row, outside the artwork, with 44px hit areas and descriptive accessible names. Keep boundary states clear and preserve swipe/keyboard scrolling; do not put Previous/Next text buttons below the shelf. Category and search results use an explicit Load more action below the grid. Keep existing covers, reading position and keyboard focus while requesting another batch. Show an accessible loading status; failures offer retry without clearing prior results. Changing the query, account or content choices starts a fresh result set. Never label a bounded preview as the complete catalog.
 - **Collections and library:** forms wrap into useful columns before they become cramped. Long user names, collection names, title names and descriptions must wrap without pushing actions out of reach.
 - **Dialogs:** constrain width by task, reserve close-button space, cap height to the viewport, and allow internal scrolling. Title details and legal copy may be wider than authentication.
 - **Feedback:** loading, empty, permission, error and saved states use the same type and spacing rules. Do not invent content to fill empty space.
@@ -41,7 +63,11 @@ One-pixel borders, focus outlines, image aspect ratios, and optical wordmark tra
 
 Keep configuration instructions, provider diagnostics, retrieval mechanics, scoring details and developer notes in documentation and observability, never in the reading interface. Map recognized failures to a short explanation and a useful next action; never display arbitrary server error bodies or warnings. Distinguish an empty search from unavailable results and content restrictions.
 
-Explain recommendations using observed preferences and title facts. Keep content-rating cautions, source links, privacy information and uncertainty about identification. Do not label internal ranking scores as enjoyment percentages. Describe image capabilities as attempts, not guaranteed availability or identification. Use ordinary language for content ratings and alternate titles.
+Provider descriptions can contain Markdown. Render that formatting as readable paragraphs, emphasis, headings and safe links; do not dump markup into a plain paragraph or rewrite the story. Keep synopses collapsed by default, give expanded prose the full dialog width, and prevent embedded HTML or images from executing or loading.
+
+Explain recommendations using observed preferences and title facts. Keep content-rating cautions, publisher and supplementary-provider links, privacy information and uncertainty about identification. Do not label internal ranking scores as enjoyment percentages. Describe image capabilities as attempts, not guaranteed availability or identification. Use ordinary language for content ratings and alternate titles.
+
+Credit MangaUpdates once in the footer as plain text (`Catalog: MangaUpdates`). Do not render outbound MangaUpdates links in title sources or synopses; preserve synopsis link labels as ordinary text. Match actual hostnames and subdomains, not URL substrings. Preserve backend provenance, cover images and other publisher/provider links.
 
 ## Accessibility and responsive acceptance
 
@@ -50,6 +76,24 @@ Use semantic controls, visible keyboard focus, a skip link, accessible names, fo
 Target WCAG AA text contrast (4.5:1 for normal text) and 3:1 for meaningful control boundaries/focus. Preserve native keyboard operation. Do not hide global horizontal overflow to conceal layout bugs. Reduce motion when requested.
 
 Every UI PR should name affected pages and states, capture screenshots at all three standard viewports, visually inspect them, repair discovered defects, and record any limitation. Compilation and functional tests are necessary but do not constitute visual acceptance. Use test fixtures only in test environments; verify at least one populated catalog with the real provider when available.
+
+## Authentication and feedback
+
+Authentication is a compact task inside the reading room. Keep the 400px maximum dialog, 24px padding, 20px/28px heading and 16px gaps between fields. Reserve space for the close action. Use one full-width primary action and a subtle mode switch; 44px interactive targets and 16px input text remain usable on touch screens. Shared control borders use `--border-input` (`#8792a2`, 3.15:1 against white). Keyboard focus uses a 2px accent outline with a 1px offset; the accent is 6.44:1 against white. Do not remove focus indication to quiet the interface.
+
+Use `Alert.tsx` for shared error, notice and success feedback, with 12px padding, 20px text leading and an 8px gap before a separate action row. Errors belong in this reusable inline feedback block. Place the message in its own text element and any recovery action in a separate action row. Never insert a button into flowing error prose. Use a short contextual action name and keep error color limited to the feedback surface, border or text; do not turn the entire form red. Preserve live announcements and associate field validation with its input without adding error text to the field’s accessible name. Place submit failures near the action on long forms so feedback remains in view. Unexpected exceptions use a safe fallback; only deliberately authored API/input errors may supply reader-facing error text.
+
+Editable forms must discard failed retry payloads when their drafts change; do not show a retry action when its payload is no longer available. Authentication has no separate retry action: the primary button submits the current field values. Clear obsolete errors when fields or modes change. While submitting, announce progress, prevent duplicate submissions and disable mode changes. Closing the modal must cancel its request; a late response must not reopen it or affect a replacement form. Keep authentication input limits aligned with the API and never display arbitrary server error bodies.
+
+Review default, keyboard focus, loading, local validation, incorrect credentials, registration conflict, rate-limit, network and server-error states at desktop, tablet, phone and short viewport heights. Shared feedback changes also need rendered review in catalog, discovery, library/collection, taste and title-editing flows. Keep native dialog containment, Escape dismissal and focus restoration.
+
+The authentication regression matrix is in `frontend/tests/auth-polish.spec.ts`; shared alert and edited-draft retry checks are in `frontend/tests/feedback.spec.ts`. Run them from `frontend` with `E2E_PORT=5176 npx playwright test tests/auth-polish.spec.ts tests/feedback.spec.ts --project=desktop`. The auth matrix includes 1440×1000, 768×1024, 390×844, 320×568 and 390×400. These tests use intercepted synthetic responses, keep diagnostic canaries out of the UI, and attach screenshots for visual inspection. See [the independent authentication review](review-auth.md) for verified scope and limitations.
+
+## Reproducing the spacing review
+
+From `frontend`, run `E2E_PORT=5176 npx playwright test tests/spacing.spec.ts --project=desktop`. This single project exercises 1440, 768, 390 and 320px widths using explicitly synthetic, ordinary-length catalog and account fixtures. It captures public and signed-in page states, title details, authentication, legal dialogs, discovery modes, collection editing and the missing-page screen. Images are attached under Playwright test results; inspect them visually rather than treating a passing overflow assertion as design approval.
+
+Keep `layout.spec.ts` as the complementary long-content, keyboard and doubled-text check. For broader functional verification, run the real fixture API and browser suite documented in the README. A live local catalog capture checks the cover-focused presentation; it does not replace reproducible account-state coverage. Review findings and limitations for this pass are recorded in [the independent spacing review](review-spacing.md).
 
 ## References
 

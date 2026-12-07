@@ -70,6 +70,8 @@ function requestMessage(status: number, path: string): string {
     return path.startsWith("/auth/")
       ? "These account details are unavailable. Try signing in instead."
       : "This item has changed. Refresh and try again.";
+  if (status === 410)
+    return "These results have expired. Refresh to continue browsing.";
   if (status === 413)
     return "Your submission is too large. Please use a smaller file.";
   if (status === 415) return "Choose a PNG, JPEG or WebP image.";

@@ -403,22 +403,61 @@ def create_app(database_url=None, catalog=None, discovery=None):
         hidden_gems: bool = False,
         limit: int = Query(24, ge=1, le=100),
         shelf: Shelf | None = None,
+        cursor: str | None = Query(None, min_length=1, max_length=128),
         allow_unknown: bool | None = None,
         allow_adult: bool | None = None,
     ):
         if shelf is not None and (query != "" or category != "all" or hidden_gems):
-            raise HTTPException(422, "shelf cannot be combined with query, category, or hidden_gems")
+            raise HTTPException(
+                422, "shelf cannot be combined with query, category, or hidden_gems"
+            )
         p = await profile(request, allow_unknown, allow_adult)
-        result = (
-            await app.state.catalog.editorial(shelf, limit=200)
-            if shelf is not None
-            else await app.state.catalog.search(query, category, hidden_gems, limit)
-        )
+        browse = getattr(app.state.catalog, "browse", None)
+        if callable(browse):
+            from app.catalog.mcp_client import ProviderUnavailable
+            from app.catalog.pagination import CatalogCursorError
+
+            account = await user(request, False)
+            principal = (
+                account.id
+                + ":"
+                + hashlib.sha256(request.cookies.get("obsessia_session", "").encode()).hexdigest()
+                if account
+                else "anonymous"
+            )
+            try:
+                result = await browse(
+                    query=query,
+                    category=category,
+                    hidden_gems=hidden_gems,
+                    limit=limit,
+                    shelf=shelf,
+                    cursor=cursor,
+                    profile=p,
+                    principal=principal,
+                )
+            except CatalogCursorError as exc:
+                raise HTTPException(exc.status_code, str(exc)) from exc
+            except ProviderUnavailable as exc:
+                raise HTTPException(
+                    503, "The catalog could not load this page. Please retry."
+                ) from exc
+        else:
+            # Explicit compatibility for injected legacy adapters, never false
+            # continuation from the production provider's bounded AI seam.
+            if cursor is not None:
+                raise HTTPException(
+                    410, "This catalog does not support continuation. Restart the search."
+                )
+            result = (
+                await app.state.catalog.editorial(shelf, limit=200)
+                if shelf is not None
+                else await app.state.catalog.search(query, category, hidden_gems, limit)
+            )
+            result.has_more = False
+            result.next_cursor = None
         suppression_warning(result, p)
-        result.items = [t for t in result.items if allowed(t, p)]
-        if shelf is not None:
-            result.has_more = result.has_more or len(result.items) > limit
-            result.items = result.items[:limit]
+        result.items = [t for t in result.items if allowed(t, p)][:limit]
         return result
 
     @app.get("/api/catalog/{id}")

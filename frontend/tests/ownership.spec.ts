@@ -237,7 +237,7 @@ test("detail verifies ID and waits for saved state before allowing edits", async
   delayed.release();
   await expect(page.getByLabel("Chapter", { exact: true })).toHaveValue("20");
   await page.getByLabel("Chapter", { exact: true }).fill("7");
-  await page.getByText("Read synopsis").click();
+  await page.locator("summary").filter({ hasText: "Synopsis" }).click();
   await expect(page.getByText("Fresh synopsis")).toBeVisible();
   await expect(page.getByLabel("Chapter", { exact: true })).toHaveValue("7");
   await page.keyboard.press("Escape");
@@ -398,7 +398,7 @@ test("failed reading mutation retries its original payload inside the active mod
   await page.getByRole("button", { name: "Save reading" }).click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Retry operation" })
+    .getByRole("button", { name: "Try again" })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(writes).toBe(2);

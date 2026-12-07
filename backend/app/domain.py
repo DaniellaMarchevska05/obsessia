@@ -47,6 +47,7 @@ class CatalogResult(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     sources: list[str] = Field(default_factory=list)
     has_more: bool = False
+    next_cursor: str | None = None
 
 
 class Recommendation(BaseModel):

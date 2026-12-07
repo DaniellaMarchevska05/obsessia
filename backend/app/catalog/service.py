@@ -8,12 +8,13 @@ from itertools import zip_longest
 from uuid import UUID
 
 import httpx
-from app.domain import CatalogResult, Title
+from app.domain import CatalogResult, TasteProfile, Title
 from app.observability import operation
 
 from .editorial import EDITORIAL_SHELVES, editorial_pool
 from .mcp_client import MCPConfig, MCPConnection, ProviderUnavailable, structured
 from .normalize import deduplicate, from_mangadex, from_mu, key
+from .pagination import CatalogPager
 
 UNKNOWN_WARNING = (
     "MangaUpdates does not provide authoritative content ratings. Unclassified titles are "
@@ -49,6 +50,7 @@ class CatalogService:
         # Five fixed keys; cache detached candidate pools, never user policy decisions.
         self._editorial_cache: dict[str, tuple[float, CatalogResult]] = {}
         self._editorial_locks = {shelf: asyncio.Lock() for shelf in EDITORIAL_SHELVES}
+        self._pager = CatalogPager(self.mu)
 
     def capabilities(self) -> dict:
         return {
@@ -168,6 +170,77 @@ class CatalogService:
 
     async def search(self, query="", category="all", hidden_gems=False, limit=24) -> CatalogResult:
         return await self.retrieve(query, category, hidden_gems, limit)
+
+    async def browse(
+        self,
+        query="",
+        category="all",
+        hidden_gems=False,
+        limit=24,
+        *,
+        shelf: str | None = None,
+        cursor: str | None = None,
+        profile: TasteProfile,
+        principal: str,
+    ) -> CatalogResult:
+        """Progressive web browsing; independent of the bounded AI retrieval seams."""
+        if category not in {"all", "bl", "manga", "manhwa", "manhua"}:
+            raise ValueError("Unsupported catalog category")
+        if shelf is not None and (
+            shelf not in EDITORIAL_SHELVES or query or category != "all" or hidden_gems
+        ):
+            raise ValueError("Unsupported editorial browsing combination")
+        if not 1 <= limit <= 100:
+            raise ValueError("Catalog batch size must be between 1 and 100")
+        if not self.mu.config.configured:
+            if cursor is not None:
+                from .pagination import CatalogCursorError
+
+                raise CatalogCursorError(
+                    410, "This catalog source is unavailable. Restart the search."
+                )
+            if self.md.config.configured and shelf is None and query.strip():
+                from app.ai.ranking import permitted
+
+                try:
+                    with operation("catalog.search", kind="tool"):
+                        async with self._slots:
+                            result = await self._md_search(query, category, limit)
+                except Exception:
+                    return CatalogResult(
+                        warnings=["A catalog provider is unavailable; results may be incomplete."]
+                    )
+                result.items = [t for t in deduplicate(result.items) if permitted(t, profile)][
+                    :limit
+                ]
+                result.has_more = False
+                result.next_cursor = None
+                result.warnings.append(
+                    "MangaDex MCP search is bounded; provider pagination is unavailable."
+                )
+                for title in result.items:
+                    self._remember(title)
+                return result
+            return CatalogResult(
+                warnings=["Catalog unavailable: configure a MangaUpdates MCP server."]
+            )
+        with operation("catalog.search", kind="tool"):
+            async with self._slots:
+                result = await self._pager.browse(
+                    query,
+                    category,
+                    hidden_gems,
+                    limit,
+                    shelf=shelf,
+                    cursor=cursor,
+                    profile=profile,
+                    principal=principal,
+                )
+        for title in result.items:
+            self._remember(title)
+        if any(t.content_rating == "unknown" for t in result.items):
+            result.warnings.append(UNKNOWN_WARNING)
+        return result
 
     async def editorial(self, shelf_id: str, limit: int = 24) -> CatalogResult:
         """Popularity-ordered genre candidates; callers apply effective content policy.
@@ -296,3 +369,4 @@ class CatalogService:
         await self._http.aclose()
         self._cache.clear()
         self._editorial_cache.clear()
+        self._pager.clear()

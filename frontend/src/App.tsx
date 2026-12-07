@@ -1,3 +1,5 @@
+import { Alert } from "./Alert";
+import { CatalogPagination } from "./CatalogPagination";
 import { catalogNotice } from "./readerNotices";
 import { CatalogShelves, editorialShelves } from "./CatalogShelves";
 import { DiscoveryPage } from "./DiscoveryPage";
@@ -49,6 +51,11 @@ function App() {
     [loading, setLoading] = useState(false),
     [titles, setTitles] = useState<Title[]>([]),
     [catalogOwner, setCatalogOwner] = useState(""),
+    [catalogPage, setCatalogPage] = useState<{
+      items: Title[];
+      has_more?: boolean;
+      next_cursor?: string | null;
+    }>({ items: [] }),
     [shelf, setShelf] = useState(""),
     [category, setCategory] = useState("all"),
     [gems, setGems] = useState(false),
@@ -101,6 +108,9 @@ function App() {
     gems,
     view,
   ]);
+  const catalogPath = `/${view === "for-you" ? "recommendations" : "catalog"}?${new URLSearchParams({ ...(view === "browse" && shelf ? { shelf } : { query: search, category, hidden_gems: String(gems) }), allow_unknown: String(taste.allow_unknown), allow_adult: String(taste.allow_adult), limit: "24" })}`;
+  const currentCatalog = useRef(catalogKey);
+  currentCatalog.current = catalogKey;
   const fail = (e: unknown) => {
     if (!(e instanceof StaleRequest))
       setError(e instanceof Error ? e.message : "Request failed.");
@@ -174,6 +184,7 @@ function App() {
     let active = true;
     setError("");
     setCatalogMessage(null);
+    setCatalogPage({ items: [] });
     setLoading(true);
     if (!hydrated) return;
     if (home) {
@@ -182,7 +193,7 @@ function App() {
     }
     let path =
       page === "Explore"
-        ? `/${view === "for-you" ? "recommendations" : "catalog"}?${new URLSearchParams({ ...(view === "browse" && shelf ? { shelf } : { query: search, category, hidden_gems: String(gems) }), allow_unknown: String(taste.allow_unknown), allow_adult: String(taste.allow_adult), limit: "24" })}`
+        ? catalogPath
         : page === "My library"
           ? "/library"
           : page === "Collections"
@@ -199,6 +210,7 @@ function App() {
         if (!active) return;
         if (page === "Explore") {
           setCatalogOwner(catalogKey);
+          setCatalogPage(x);
           setTitles(
             view === "for-you"
               ? x.items.map((r: Recommendation) => r.title)
@@ -394,39 +406,47 @@ function App() {
             </div>
           )}
         </div>
-        {bootstrapError && (
-          <p role="alert">
-            {bootstrapError}
-            <button onClick={() => setBootstrapReload((x) => x + 1)}>
-              Retry session
-            </button>
-          </p>
-        )}
-        {tasteError && (
-          <p role="alert" className="message error">
-            {tasteError}{" "}
-            <button onClick={() => setTasteReload((value) => value + 1)}>
-              Retry preferences
-            </button>
-          </p>
-        )}
-        {mutationError && (
-          <p role="alert" className="message error">
-            {mutationError}{" "}
-            <button onClick={retryMutation}>Retry sign out</button>
-          </p>
-        )}
-        {error && (
-          <div role="alert" className="message error">
-            {error}
-            <button onClick={() => setReload((x) => x + 1)}>Retry</button>
-          </div>
-        )}
-        {notice && (
-          <p role="status" className="message">
-            {notice}
-          </p>
-        )}
+        <div className="feedback-stack">
+          {bootstrapError && (
+            <Alert
+              actions={
+                <button onClick={() => setBootstrapReload((x) => x + 1)}>
+                  Retry session
+                </button>
+              }
+            >
+              {bootstrapError}
+            </Alert>
+          )}
+          {tasteError && (
+            <Alert
+              actions={
+                <button onClick={() => setTasteReload((value) => value + 1)}>
+                  Retry preferences
+                </button>
+              }
+            >
+              {tasteError}
+            </Alert>
+          )}
+          {mutationError && (
+            <Alert
+              actions={<button onClick={retryMutation}>Retry sign out</button>}
+            >
+              {mutationError}
+            </Alert>
+          )}
+          {error && (
+            <Alert
+              actions={
+                <button onClick={() => setReload((x) => x + 1)}>Retry</button>
+              }
+            >
+              {error}
+            </Alert>
+          )}
+          {notice && <Alert tone="success">{notice}</Alert>}
+        </div>
         {protectedPage ? (
           <section className="empty">
             <h2>Sign in to your library</h2>
@@ -522,19 +542,22 @@ function App() {
                   <section className="controls">
                     <h3>Your boundaries, your choice.</h3>
                     {preferenceError && (
-                      <p role="alert">
+                      <Alert
+                        actions={
+                          <button
+                            onClick={() =>
+                              updateContent(
+                                "allow_unknown",
+                                tasteDraft.current.allow_unknown,
+                              )
+                            }
+                          >
+                            Retry content controls
+                          </button>
+                        }
+                      >
                         {preferenceError}
-                        <button
-                          onClick={() =>
-                            updateContent(
-                              "allow_unknown",
-                              tasteDraft.current.allow_unknown,
-                            )
-                          }
-                        >
-                          Retry content controls
-                        </button>
-                      </p>
+                      </Alert>
                     )}
                     <p>
                       BL is separate from adult content. Many stories have no
@@ -573,61 +596,107 @@ function App() {
                       )}
                       <span>{titles.length} titles</span>
                     </div>
-                    {!loading && !titles.length && (
-                      <section className="empty">
-                        <h2>
-                          {error || catalogMessage
-                            ? "Stories are unavailable right now"
-                            : search
-                              ? "No matching stories"
-                              : !taste.allow_unknown
-                                ? "No stories match your content choices"
-                                : "No stories found"}
-                        </h2>
+                    {hydrated &&
+                      !loading &&
+                      !titles.length &&
+                      view === "browse" &&
+                      catalogPage.has_more &&
+                      catalogPage.next_cursor && (
                         <p>
-                          {error || catalogMessage
-                            ? "Please try loading these stories again."
-                            : search
-                              ? "Try another title or adjust your content choices."
-                              : !taste.allow_unknown
-                                ? "Your choices hide unrated stories. You can include them using content controls."
-                                : "Try another category or return to browse."}
+                          There are more stories to check. Load more to keep
+                          looking.
                         </p>
-                        {error || catalogMessage ? (
-                          <button onClick={() => setReload((x) => x + 1)}>
-                            Try again
-                          </button>
-                        ) : (
-                          <>
-                            {search && (
-                              <button
-                                onClick={() => {
-                                  setQuery("");
-                                  setSearch("");
-                                  setExpanded(false);
-                                }}
-                              >
-                                Clear search
-                              </button>
-                            )}
-                            <button onClick={() => setControls(true)}>
-                              Review content controls
+                      )}
+                    {!loading &&
+                      !titles.length &&
+                      !(
+                        view === "browse" &&
+                        catalogPage.has_more &&
+                        catalogPage.next_cursor
+                      ) && (
+                        <section className="empty">
+                          <h2>
+                            {error || catalogMessage
+                              ? "Stories are unavailable right now"
+                              : search
+                                ? "No matching stories"
+                                : !taste.allow_unknown
+                                  ? "No stories match your content choices"
+                                  : "No stories found"}
+                          </h2>
+                          <p>
+                            {error || catalogMessage
+                              ? "Please try loading these stories again."
+                              : search
+                                ? "Try another title or adjust your content choices."
+                                : !taste.allow_unknown
+                                  ? "Your choices hide unrated stories. You can include them using content controls."
+                                  : "Try another category or return to browse."}
+                          </p>
+                          {error || catalogMessage ? (
+                            <button onClick={() => setReload((x) => x + 1)}>
+                              Try again
                             </button>
-                          </>
-                        )}
-                      </section>
-                    )}
+                          ) : (
+                            <>
+                              {search && (
+                                <button
+                                  onClick={() => {
+                                    setQuery("");
+                                    setSearch("");
+                                    setExpanded(false);
+                                  }}
+                                >
+                                  Clear search
+                                </button>
+                              )}
+                              <button onClick={() => setControls(true)}>
+                                Review content controls
+                              </button>
+                            </>
+                          )}
+                        </section>
+                      )}
                     {hydrated &&
                       !loading &&
                       catalogOwner === catalogKey &&
                       cards(titles)}
-                    {catalogMessage && (
-                      <p role="status">
-                        {catalogMessage}{" "}
-                        <button onClick={() => setReload((x) => x + 1)}>
-                          Try loading stories again
-                        </button>
-                      </p>
+                    {hydrated &&
+                      !loading &&
+                      catalogOwner === catalogKey &&
+                      view === "browse" && (
+                        <CatalogPagination
+                          key={`${catalogKey}:${reload}`}
+                          initialPage={catalogPage}
+                          path={catalogPath}
+                          onAppend={(items) => {
+                            if (currentCatalog.current !== catalogKey) return;
+                            setTitles((current) => {
+                              const seen = new Set(current.map((t) => t.id));
+                              return [
+                                ...current,
+                                ...items.filter((t) => {
+                                  if (seen.has(t.id)) return false;
+                                  seen.add(t.id);
+                                  return true;
+                                }),
+                              ];
+                            });
+                          }}
+                          onRestart={() => setReload((x) => x + 1)}
+                        />
+                      )}
+                    {catalogMessage && view === "for-you" && (
+                      <Alert
+                        tone="notice"
+                        actions={
+                          <button onClick={() => setReload((x) => x + 1)}>
+                            Try loading stories again
+                          </button>
+                        }
+                      >
+                        {catalogMessage}
+                      </Alert>
                     )}
                   </section>
                 )}
@@ -704,15 +773,7 @@ function App() {
           <button onClick={() => setLegal("Privacy")}>Privacy</button>
           <button onClick={() => setLegal("Terms")}>Terms</button>Obsessia ·
           Manga, manhwa and manhua.
-          <span>
-            <a
-              href="https://www.mangaupdates.com/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              MangaUpdates
-            </a>
-          </span>
+          <span>Catalog: MangaUpdates</span>
         </footer>
       </main>
       {legal && (
