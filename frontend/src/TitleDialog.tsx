@@ -1,3 +1,4 @@
+import Markdown, { defaultUrlTransform } from "react-markdown";
 import { useEffect, useState, type ComponentProps } from "react";
 import { Modal } from "./Modal";
 import { useRequests, useOperation } from "./requests";
@@ -5,6 +6,20 @@ import { StaleRequest, type Taste } from "./api";
 import type { Dispatch, SetStateAction } from "react";
 import { type Title, type Entry, type Collection, type User } from "./api";
 import { Cover } from "./Cover";
+function synopsisUrl(url: string, key: string): string | undefined {
+  // Retain react-markdown's sanitization, then restrict links to absolute web
+  // URLs. Image sources never reach the DOM, even inside a closed disclosure.
+  const safe = defaultUrlTransform(url);
+  if (key !== "href" || !/^https?:\/\//i.test(safe)) return undefined;
+  try {
+    const parsed = new URL(safe);
+    return parsed.protocol === "http:" || parsed.protocol === "https:"
+      ? safe
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
 function TitleEditor({
   setAuth,
   selected,
@@ -61,10 +76,6 @@ function TitleEditor({
               </small>
             </p>
           ) : null}
-          <details>
-            <summary>Read synopsis (may contain spoilers)</summary>
-            <p>{selected.description || "No synopsis available."}</p>
-          </details>
           {selected.sources.map((s, i) => (
             <p key={i}>
               <a
@@ -80,6 +91,32 @@ function TitleEditor({
           ))}
         </div>
       </div>
+      <details className="synopsis">
+        <summary>
+          Synopsis <small>May contain spoilers</small>
+        </summary>
+        <div className="synopsis-content">
+          <Markdown
+            skipHtml
+            urlTransform={synopsisUrl}
+            components={{
+              a: ({ href, children }) =>
+                href ? (
+                  <a href={href} target="_blank" rel="noopener noreferrer">
+                    {children}
+                  </a>
+                ) : (
+                  <span>{children}</span>
+                ),
+              img: ({ alt }) => (alt ? <span>{alt}</span> : null),
+            }}
+          >
+            {selected.description?.trim()
+              ? selected.description
+              : "No synopsis available."}
+          </Markdown>
+        </div>
+      </details>
       {error && (
         <p role="alert">
           {error}

@@ -237,7 +237,7 @@ test("detail verifies ID and waits for saved state before allowing edits", async
   delayed.release();
   await expect(page.getByLabel("Chapter", { exact: true })).toHaveValue("20");
   await page.getByLabel("Chapter", { exact: true }).fill("7");
-  await page.getByText("Read synopsis").click();
+  await page.locator("summary").filter({ hasText: "Synopsis" }).click();
   await expect(page.getByText("Fresh synopsis")).toBeVisible();
   await expect(page.getByLabel("Chapter", { exact: true })).toHaveValue("7");
   await page.keyboard.press("Escape");
