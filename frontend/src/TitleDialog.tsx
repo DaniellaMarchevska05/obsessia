@@ -225,48 +225,50 @@ function TitleEditor({
               </button>
             </div>
           </form>
-          <label>
-            Add to collection
-            <select
-              defaultValue=""
-              onChange={(e) => {
-                if (e.target.value)
-                  run(async () => {
-                    await request(
-                      `/collections/${e.target.value}/titles/${encodeURIComponent(selected.id)}`,
-                      "PUT",
-                    );
-                    setNotice("Added to collection.");
-                    setSelected(null);
-                  });
-              }}
-            >
-              <option value="">Choose a shelf</option>
-              {collections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="tabs">
-            {["like", "dislike", "not_interested"].map((signal) => (
-              <button
-                key={signal}
-                onClick={() =>
-                  run(async () => {
-                    await request("/feedback", "POST", {
-                      title_id: selected.id,
-                      signal,
+          <div className="title-collection">
+            <label>
+              Add to collection
+              <select
+                defaultValue=""
+                onChange={(e) => {
+                  if (e.target.value)
+                    run(async () => {
+                      await request(
+                        `/collections/${e.target.value}/titles/${encodeURIComponent(selected.id)}`,
+                        "PUT",
+                      );
+                      setNotice("Added to collection.");
+                      setSelected(null);
                     });
-                    setNotice("Feedback saved.");
-                    setSelected(null);
-                  })
-                }
+                }}
               >
-                {signal.replaceAll("_", " ")}
-              </button>
-            ))}
+                <option value="">Choose a shelf</option>
+                {collections.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="tabs">
+              {["like", "dislike", "not_interested"].map((signal) => (
+                <button
+                  key={signal}
+                  onClick={() =>
+                    run(async () => {
+                      await request("/feedback", "POST", {
+                        title_id: selected.id,
+                        signal,
+                      });
+                      setNotice("Feedback saved.");
+                      setSelected(null);
+                    })
+                  }
+                >
+                  {signal.replaceAll("_", " ")}
+                </button>
+              ))}
+            </div>
           </div>
         </>
       ) : (
@@ -331,7 +333,11 @@ export function TitleDialog(props: Props) {
     };
   }, [retry]);
   return (
-    <Modal labelledBy="title-title" onClose={() => props.setSelected(null)}>
+    <Modal
+      className="title-dialog"
+      labelledBy="title-title"
+      onClose={() => props.setSelected(null)}
+    >
       {data ? (
         <TitleEditor
           {...props}

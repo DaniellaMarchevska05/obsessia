@@ -27,26 +27,28 @@ export function DiscoveryPage(props: Props) {
     [conversation, setConversation] = useState(0);
   return (
     <>
-      <div className="tabs">
-        {["conversation", "title_finder", "image"].map((m) => (
-          <button
-            aria-pressed={mode === m}
-            key={m}
-            onClick={() => {
-              setMode(m);
-            }}
-          >
-            {m === "conversation"
-              ? "Talk it through"
-              : m === "title_finder"
-                ? "Find a forgotten title"
-                : "From an image"}
-          </button>
-        ))}
+      <div className="discovery-controls">
+        <div className="tabs">
+          {["conversation", "title_finder", "image"].map((m) => (
+            <button
+              aria-pressed={mode === m}
+              key={m}
+              onClick={() => {
+                setMode(m);
+              }}
+            >
+              {m === "conversation"
+                ? "Talk it through"
+                : m === "title_finder"
+                  ? "Find a forgotten title"
+                  : "From an image"}
+            </button>
+          ))}
+        </div>
+        <button onClick={() => setConversation((x) => x + 1)}>
+          New conversation
+        </button>
       </div>
-      <button onClick={() => setConversation((x) => x + 1)}>
-        New conversation
-      </button>
       <DiscoverySession key={mode + conversation} {...props} mode={mode} />
     </>
   );
@@ -209,13 +211,17 @@ function DiscoverySession({
           </form>
         )}
       </section>
-      {availabilityNotice && <p role="status">{availabilityNotice}</p>}
-      {messages.length > 0 && (
-        <StoryGrid
-          titles={titles}
-          recommendations={recommendations}
-          onSelect={setSelected}
-        />
+      {(availabilityNotice || messages.length > 0) && (
+        <section className="discovery-results" aria-label="Discovery results">
+          {availabilityNotice && <p role="status">{availabilityNotice}</p>}
+          {messages.length > 0 && (
+            <StoryGrid
+              titles={titles}
+              recommendations={recommendations}
+              onSelect={setSelected}
+            />
+          )}
+        </section>
       )}
     </>
   );

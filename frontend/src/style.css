@@ -9,6 +9,13 @@
   --space-10: 40px;
   --space-12: 48px;
   --space-16: 64px;
+  /* Relationship roles: keep scale values independent from component layout. */
+  --rhythm-tight: var(--space-1);
+  --rhythm-related: var(--space-2);
+  --rhythm-component: var(--space-4);
+  --rhythm-group: var(--space-6);
+  --rhythm-section: var(--space-8);
+  --panel-padding: var(--space-6);
   --text-xs: 12px;
   --text-sm: 14px;
   --text-base: 16px;
@@ -186,10 +193,7 @@ main {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding-block: var(--space-6) var(--space-4);
-}
-.explore > .pagehead {
-  padding-block: var(--space-1) var(--space-2);
+  padding-block: var(--rhythm-group) var(--rhythm-component);
 }
 .tabs {
   display: flex;
@@ -327,7 +331,7 @@ main {
   text-overflow: ellipsis;
 }
 .shelf {
-  margin-top: var(--space-8);
+  margin-top: var(--rhythm-section);
 }
 .shelf-loading,
 .shelf-empty {
@@ -338,40 +342,31 @@ main {
 .shelf-empty button {
   margin-left: var(--space-2);
 }
-.catalog-notes {
-  font-size: var(--text-xs);
-  line-height: var(--leading-sm);
-  color: var(--text-muted);
-  margin-block: var(--space-2);
-}
 summary {
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.catalog-notes summary {
-  padding-block: var(--space-2);
-}
-.catalog-notes p {
-  font-size: var(--text-xs);
-  margin-top: var(--space-2);
-}
-.catalog-notes ul {
-  margin-block: var(--space-2);
-  padding-left: var(--space-6);
-}
 .empty {
-  padding: var(--space-6);
-  margin-block: var(--space-3);
+  padding: var(--panel-padding);
+  margin-block: var(--rhythm-component);
+  display: grid;
+  gap: var(--rhythm-related);
+  justify-items: start;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-subtle);
 }
-.empty h2 {
-  margin-bottom: var(--space-2);
-}
 .empty p {
   max-width: 640px;
-  margin-bottom: var(--space-4);
+}
+.empty > :is(button, a) {
+  margin-top: var(--rhythm-related);
+}
+.notfound {
+  padding-top: var(--rhythm-group);
+}
+.notfound > .empty {
+  margin-top: var(--rhythm-group);
 }
 .controls {
   padding: var(--space-4);
@@ -381,14 +376,14 @@ summary {
   background: var(--surface-subtle);
 }
 .controls h3 {
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--rhythm-related);
 }
 .controls label {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  margin-right: var(--space-6);
+  gap: var(--rhythm-related);
+  margin-top: var(--rhythm-related);
+  margin-right: var(--rhythm-group);
   min-height: var(--control-height);
 }
 .message {
@@ -431,14 +426,25 @@ select {
 label > input:not([type="checkbox"]),
 label > textarea,
 label > select {
-  margin-top: var(--space-2);
+  margin-top: var(--rhythm-related);
+}
+label > small {
+  display: block;
+  margin-top: var(--rhythm-related);
+  font-weight: var(--weight-regular);
+}
+label:where(:has(> input[type="checkbox"])) {
+  display: flex;
+  align-items: center;
+  gap: var(--rhythm-related);
+  min-height: var(--control-height);
 }
 input[type="checkbox"] {
   width: var(--space-4);
   height: var(--space-4);
   flex: none;
   accent-color: var(--accent);
-  margin: 0 var(--space-2) 0 0;
+  margin: 0;
 }
 input[type="range"] {
   display: block;
@@ -478,23 +484,38 @@ input[type="file"] {
   text-decoration: underline;
   text-underline-offset: var(--space-1);
 }
+.discovery-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rhythm-related);
+  max-width: 800px;
+}
+.discovery-controls > button {
+  margin-left: auto;
+}
 .conversation {
   max-width: 800px;
-  margin-block: var(--space-6);
+  margin-block: var(--rhythm-group) 0;
 }
 .conversation h2 {
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--rhythm-related);
 }
 .conversation > p {
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--rhythm-component);
 }
 .conversation form {
   display: grid;
-  gap: var(--space-4);
-  margin-top: var(--space-6);
+  gap: var(--rhythm-component);
+  margin-top: var(--rhythm-group);
 }
 .conversation form > .primary {
   justify-self: start;
+}
+.discovery-results {
+  display: grid;
+  gap: var(--rhythm-component);
+  margin-top: var(--rhythm-group);
 }
 .capabilities {
   display: grid;
@@ -503,7 +524,7 @@ input[type="file"] {
 .bubble {
   background: var(--surface-subtle);
   padding: var(--space-4);
-  margin-block: var(--space-3);
+  margin-block: 0 var(--rhythm-component);
   border-radius: var(--radius-md);
   white-space: pre-wrap;
 }
@@ -524,8 +545,8 @@ input[type="file"] {
 }
 .library-controls {
   display: grid;
-  gap: var(--space-4);
-  margin-bottom: var(--space-4);
+  gap: var(--rhythm-component);
+  margin-bottom: 0;
 }
 .library-controls label {
   max-width: 480px;
@@ -546,6 +567,9 @@ input[type="file"] {
   padding: 0;
   align-self: start;
 }
+.libraryrow .cover {
+  margin-bottom: 0;
+}
 .libraryrow > div {
   min-width: 0;
   display: grid;
@@ -560,8 +584,8 @@ input[type="file"] {
 .collection {
   border: 1px solid var(--border);
   border-top-width: var(--space-1);
-  padding: var(--space-6);
-  margin-top: var(--space-6);
+  padding: var(--panel-padding);
+  margin-top: var(--rhythm-section);
   border-radius: var(--radius-md);
   min-width: 0;
 }
@@ -569,18 +593,15 @@ input[type="file"] {
   max-width: 800px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto auto;
-  gap: var(--space-4);
+  gap: var(--rhythm-component);
   align-items: end;
 }
 .collection .collection-form {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--rhythm-group);
 }
 .collection-color {
   align-self: start;
-}
-.collection-color input {
-  margin-top: var(--space-2);
 }
 .collection-item {
   min-width: 0;
@@ -594,8 +615,7 @@ input[type="file"] {
   cursor: pointer;
 }
 .remove-title {
-  margin-top: var(--space-3);
-  margin-right: var(--space-2);
+  margin-top: var(--rhythm-component);
   max-width: 100%;
   text-align: left;
 }
@@ -603,12 +623,7 @@ input[type="file"] {
   max-width: 800px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-6);
-}
-.taste small {
-  display: block;
-  margin-top: var(--space-2);
-  font-weight: var(--weight-regular);
+  gap: var(--rhythm-group);
 }
 .taste fieldset {
   grid-column: 1/-1;
@@ -638,30 +653,31 @@ input[type="file"] {
 }
 .dna {
   max-width: 800px;
-  padding: var(--space-6);
+  padding: var(--panel-padding);
   background: var(--surface-subtle);
   border-radius: var(--radius-md);
+  display: grid;
+  gap: var(--rhythm-group);
 }
-.dna > .ornament {
+.dna-intro,
+.dna-group {
+  display: grid;
+  gap: var(--rhythm-related);
+}
+.dna .ornament {
   display: block;
   font-size: var(--text-2xl);
   line-height: var(--leading-2xl);
   font-weight: var(--weight-bold);
-  margin-bottom: var(--space-2);
-}
-.dna h2 {
-  margin-bottom: var(--space-3);
-}
-.dna h3 {
-  margin-block: var(--space-6) var(--space-2);
 }
 .dna figure {
-  margin-block: var(--space-6);
+  margin: 0;
 }
 .dna figcaption {
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
-  margin-bottom: var(--space-2);
+  line-height: var(--leading-base);
+  margin-bottom: var(--rhythm-related);
 }
 .dna-bar {
   margin-top: var(--space-4);
@@ -690,9 +706,9 @@ footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
-  padding-block: var(--space-6);
-  margin-top: var(--space-10);
+  gap: var(--rhythm-related) var(--rhythm-component);
+  padding-block: var(--rhythm-component);
+  margin-top: var(--rhythm-section);
   border-top: 1px solid var(--border);
   font-size: var(--text-xs);
   line-height: var(--leading-sm);
@@ -739,6 +755,16 @@ dialog > h2 {
   padding-right: var(--space-10);
   margin-bottom: var(--space-4);
 }
+.title-dialog {
+  display: none;
+}
+.title-dialog[open] {
+  display: grid;
+  gap: var(--rhythm-component);
+}
+.title-dialog > .primary {
+  justify-self: start;
+}
 .detail {
   display: grid;
   grid-template-columns: 144px minmax(0, 1fr);
@@ -748,13 +774,17 @@ dialog > h2 {
 .detail h2 {
   font-size: var(--text-xl);
   line-height: var(--leading-xl);
-  margin-block: var(--space-2);
 }
-.detail p {
-  margin-block: var(--space-2);
+.detail > div:not(.cover) {
+  display: grid;
+  align-content: start;
+  gap: var(--rhythm-related);
+}
+.detail .cover {
+  margin: 0;
 }
 .synopsis {
-  margin-top: var(--space-4);
+  margin: 0;
 }
 .synopsis summary {
   min-height: var(--control-height);
@@ -773,7 +803,10 @@ dialog > h2 {
   overflow-wrap: anywhere;
 }
 .synopsis-content > * {
-  margin-block: 0 var(--space-3);
+  margin-block: 0 var(--rhythm-component);
+}
+.synopsis-content > :last-child {
+  margin-bottom: 0;
 }
 .synopsis-content :is(h1, h2, h3, h4, h5, h6) {
   font-size: var(--text-sm);
@@ -798,9 +831,9 @@ dialog > h2 {
 .entryform {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-  padding-top: var(--space-6);
-  margin-block: var(--space-6);
+  gap: var(--rhythm-component);
+  padding-top: var(--rhythm-component);
+  margin: 0;
   border-top: 1px solid var(--border);
 }
 .entryform label:has(input[type="checkbox"]) {
@@ -809,8 +842,11 @@ dialog > h2 {
   align-items: center;
   min-height: var(--control-height);
 }
-dialog > .tabs {
-  margin-top: var(--space-4);
+.title-collection {
+  display: grid;
+  gap: var(--rhythm-related);
+  padding-top: var(--rhythm-component);
+  border-top: 1px solid var(--border);
 }
 .auth-dialog {
   width: min(400px, calc(100% - 2 * var(--space-4)));
@@ -818,14 +854,22 @@ dialog > .tabs {
 }
 .auth-form {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--rhythm-group);
+}
+.auth-fields {
+  display: grid;
+  gap: var(--rhythm-component);
+}
+.auth-actions {
+  display: grid;
+  gap: var(--rhythm-related);
 }
 .auth-form h2 {
   padding-right: var(--space-8);
   font-size: var(--text-xl);
   line-height: var(--leading-xl);
 }
-.auth-form > .primary {
+.auth-actions > .primary {
   width: 100%;
 }
 .auth-switch {
@@ -949,6 +993,8 @@ dialog > .tabs {
 @media (width < 640px) {
   :root {
     --gutter: 16px;
+    --panel-padding: var(--space-4);
+    --rhythm-section: var(--space-6);
   }
   h1 {
     font-size: var(--text-lg);
@@ -956,9 +1002,6 @@ dialog > .tabs {
   }
   .pagehead {
     padding-block: var(--space-4);
-  }
-  .explore > .pagehead {
-    padding-block: var(--space-2) var(--space-1);
   }
   .brand {
     font-size: var(--text-xl);
@@ -1006,9 +1049,6 @@ dialog > .tabs {
     grid-template-columns: repeat(7, 140px);
     gap: var(--space-3);
   }
-  .shelf {
-    margin-top: var(--space-6);
-  }
   .taste {
     grid-template-columns: 1fr;
   }
@@ -1018,11 +1058,6 @@ dialog > .tabs {
   }
   .collection-form > .primary {
     justify-self: start;
-  }
-  .collection,
-  .dna,
-  .empty {
-    padding: var(--space-4);
   }
   .collection-color {
     grid-column: auto;
@@ -1060,6 +1095,12 @@ dialog > .tabs {
   .controls label {
     display: flex;
     margin-right: 0;
+  }
+  .discovery-controls > .tabs {
+    flex-basis: 100%;
+  }
+  .discovery-controls > button {
+    margin-left: 0;
   }
   .skeletons {
     grid-template-columns: repeat(2, minmax(0, 1fr));

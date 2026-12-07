@@ -9,11 +9,15 @@ export type DNA = {
 export function ReadingDNA({ dna }: { dna: DNA }) {
   return (
     <section className="dna">
-      <span className="ornament">{dna.reading_count}</span>
-      <h2>Stories in your reading history</h2>
-      {!dna.reading_count && (
-        <p>Add stories to your library to discover your reading preferences.</p>
-      )}
+      <div className="dna-intro">
+        <span className="ornament">{dna.reading_count}</span>
+        <h2>Stories in your reading history</h2>
+        {!dna.reading_count && (
+          <p>
+            Add stories to your library to discover your reading preferences.
+          </p>
+        )}
+      </div>
       {dna.axes.length > 0 && (
         <figure>
           <figcaption>Your genre preferences</figcaption>
@@ -34,15 +38,21 @@ export function ReadingDNA({ dna }: { dna: DNA }) {
           ))}
         </figure>
       )}
-      <h3>Genres you return to</h3>
-      <p>
-        {dna.top_genres.join(" · ") ||
-          "Your reading history will shape this space."}
-      </p>
-      <h3>Favorite story threads</h3>
-      <p>{dna.top_tropes.join(" · ") || "Add preferences to begin."}</p>
-      <h3>Threads you avoid</h3>
-      <p>{dna.disliked_tropes.join(" · ") || "No disliked tropes yet."}</p>
+      <div className="dna-group">
+        <h3>Genres you return to</h3>
+        <p>
+          {dna.top_genres.join(" · ") ||
+            "Your reading history will shape this space."}
+        </p>
+      </div>
+      <div className="dna-group">
+        <h3>Favorite story threads</h3>
+        <p>{dna.top_tropes.join(" · ") || "Add preferences to begin."}</p>
+      </div>
+      <div className="dna-group">
+        <h3>Threads you avoid</h3>
+        <p>{dna.disliked_tropes.join(" · ") || "No disliked tropes yet."}</p>
+      </div>
     </section>
   );
 }

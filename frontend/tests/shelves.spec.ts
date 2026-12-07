@@ -55,8 +55,10 @@ test("five bounded editorial shelves and focused View all preserve API ranking a
     expect(q.searchParams.has("query")).toBe(false);
     expect(q.searchParams.has("hidden_gems")).toBe(false);
   }
+  // Shared page-heading insets add 20px mobile / 28px desktop over the
+  // former Explore-only compression, while preserving the compact controls.
   expect((await page.locator(".cover").first().boundingBox())!.y).toBeLessThan(
-    info.project.name === "mobile" ? 360 : 280,
+    info.project.name === "mobile" ? 384 : 312,
   );
   await page.screenshot({
     path: `test-results/editorial-${info.project.name}.png`,
