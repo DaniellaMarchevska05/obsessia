@@ -42,7 +42,7 @@ test("five bounded editorial shelves and focused View all preserve API ranking a
   for (const [, name] of shelves)
     await expect(
       page.getByRole("region", { name }).locator(".titlecard"),
-    ).toHaveCount(7);
+    ).toHaveCount(10);
   expect(queries).toHaveLength(5);
   expect(queries.map((q) => q.searchParams.get("shelf")).sort()).toEqual(
     shelves.map((s) => s[0]).sort(),
@@ -97,7 +97,7 @@ test("five bounded editorial shelves and focused View all preserve API ranking a
       page
         .getByRole("region", { name: "Shoujo essentials" })
         .locator(".titlecard"),
-    ).toHaveCount(7);
+    ).toHaveCount(10);
   }
   await page.getByRole("button", { name: "View all Popular BL" }).click();
   await page.getByRole("button", { name: "Manga", exact: true }).click();
@@ -241,12 +241,10 @@ test("search trims whitespace and clearing a shelf search restores browse withou
     await expect(page.locator(".titlecard")).toHaveCount(1);
     const resultsPath = test.info().outputPath(`search-results-${width}.png`);
     await page.screenshot({ path: resultsPath, fullPage: true });
-    await test
-      .info()
-      .attach(`Search results ${width}`, {
-        path: resultsPath,
-        contentType: "image/png",
-      });
+    await test.info().attach(`Search results ${width}`, {
+      path: resultsPath,
+      contentType: "image/png",
+    });
     await search.fill("");
     await submit.click();
     await expect(

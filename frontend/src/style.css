@@ -847,13 +847,6 @@ dialog > .tabs {
   .topbar nav button {
     padding-inline: var(--space-2);
   }
-  .shelf-track {
-    overflow-x: auto;
-    padding-bottom: var(--space-2);
-  }
-  .shelf-track .grid {
-    grid-template-columns: repeat(7, minmax(140px, 1fr));
-  }
 }
 /* 960: a dedicated scrollable navigation row prevents overlapping touch targets. */
 @media (width < 960px) {
@@ -908,7 +901,7 @@ dialog > .tabs {
     flex-wrap: wrap;
   }
   .toolbar > .tabs {
-    flex: 1;
+    flex: 1 1 100%;
     min-width: 0;
   }
   .toolbar > .tabs button {
@@ -1061,4 +1054,37 @@ dialog > .tabs {
 }
 .focused-shelf-count {
   justify-content: flex-end;
+}
+
+.shelf-track {
+  overflow-x: auto;
+}
+.shelf-track .grid {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 6 * var(--space-4)) / 7);
+}
+.catalog-pagination {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+}
+.catalog-pagination:empty {
+  display: none;
+}
+@media (width < 1200px) {
+  .shelf-track .grid {
+    grid-auto-columns: 140px;
+  }
+}
+
+.shelf-track .titlecard:focus-visible {
+  outline-offset: -2px;
+}
+
+.shelf-navigation {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }

@@ -8,8 +8,8 @@ Cookie authentication (HttpOnly, SameSite=Lax), passwords hashed with scrypt or 
 
 - `GET /health` health/readiness summary.
 - `POST /auth/register`, `/auth/login`: `{email,password,display_name?}` → `{user:{id,email,display_name}}`; `POST /auth/logout`; `GET /auth/me` → same user shape.
-- `GET /catalog?query=&category=all|bl|manga|manhwa|manhua&hidden_gems=false&limit=24` → CatalogResult. Public, works before login.
-- Editorial browsing uses `GET /catalog?shelf=shoujo|bl|historical-romance|josei-romance|fantasy-adventure`. Shelf IDs select fixed provider-backed genre cohorts and popularity ordering; they cannot combine with a nonempty `query`, a non-`all` category or `hidden_gems=true` (422). Optional content controls remain effective. The API filters the bounded candidate pool before limiting visible results.
+- `GET /catalog?query=&category=all|bl|manga|manhwa|manhua&hidden_gems=false&limit=24&cursor=` → CatalogResult. Public, works before login. Omit `cursor` for a new result set; pass the returned opaque `next_cursor` with the same query, category, shelf, limit and content choices for another batch. `limit` is a batch size, not a browsing ceiling. Keep earlier results when appending.
+- Editorial browsing uses `GET /catalog?shelf=shoujo|bl|historical-romance|josei-romance|fantasy-adventure`. Shelf IDs select fixed provider-backed genre cohorts and popularity ordering; they cannot combine with a nonempty `query`, a non-`all` category or `hidden_gems=true` (422). Optional content controls remain effective. The API filters each progressive result set before returning a visible batch. Per-request provider work is bounded; continuation can reach later provider pages beyond the original preview pool.
 - `GET /catalog/{id}` → Title. IDs opaque `mu:123`; URL encode IDs.
 - `GET /library` → `{items:[{title:Title,status,progress,rating,favorite,updated_at}]}`.
 - `PUT /library/{id}`: `{status:reading|completed|on_hold|dropped|wishlist,progress:0,rating:null|1..10,favorite:false}` → saved entry. `DELETE /library/{id}`.
@@ -30,13 +30,14 @@ TasteProfile: `preferred_genres:string[]`, `preferred_tropes:string[]`, `dislike
 
 **Web browsing defaults:** anonymous visitors and accounts without a saved taste record use `allow_unknown=true`, `allow_adult=false`. This makes the real catalog available on first visit despite MangaUpdates lacking authoritative age ratings. The UI identifies unrated inclusion and exposes a separate control to hide it. Saved restrictions remain authoritative; an existing saved record missing `allow_unknown` uses the conservative domain default above. Partial preference writes and direct ranking calls also retain that domain default. Do not silently migrate saved choices. Resolve authentication and the current account's taste before requesting or rendering its catalog; an authentication lookup failure is not proof of an anonymous visitor.
 
-CatalogResult: `items:Title[]`, `warnings:string[]`, `sources:string[]`, `has_more:bool`.
+CatalogResult: `items:Title[]`, `warnings:string[]`, `sources:string[]`, `has_more:bool`, `next_cursor:string|null`. Browser pagination follows `next_cursor`, never an inferred page number. A short or empty batch can still have a continuation after filtering. Cursor state is transient and bound to the effective profile, request parameters and principal/session. An expired or evicted cursor returns 410; changed parameters return 422. Restart without a cursor after refreshing content choices. Provider failures are retryable without advancing the requested cursor. Legacy catalog adapters without progressive browsing return no continuation.
 Recommendation: `title:Title`, `score:float`, `reasons:string[]`, `signals:dict[str,float]`, `cautions:string[]`.
 DiscoveryResult: `message:string`, `items:Recommendation[]`, `warnings:string[]`, `thread_id:string|null`, `route:string`, `evidence:string[]`.
 
 ## Integration seam (AI agent owns)
 
 - `from app.catalog.service import CatalogService`; constructor no required arguments, reads env. Async `search(query="",category="all",hidden_gems=False,limit=24) -> CatalogResult`, `get(title_id:str) -> Title|None`, `close()`.
+- `CatalogService.browse(query="",category="all",hidden_gems=False,limit=24,*,shelf=None,cursor=None,profile,principal) -> CatalogResult` is the browser pagination seam. The existing AI-facing retrieval methods remain bounded and independent.
 - `CatalogService.editorial(shelf_id:str,limit=24) -> CatalogResult` is the fixed editorial-shelf seam. Invalid IDs raise `ValueError`; the API rejects them through its whitelist. Metadata retains original source attribution even when the presentation uses a compact linked provider credit.
 - `from app.ai.ranking import rank_titles`; pure `rank_titles(titles:list[Title], profile:TasteProfile, feedback:dict[str,str]|None=None, hidden_gems:bool=False, limit:int=24) -> list[Recommendation]`.
 - `from app.ai.workflow import DiscoveryEngine`; constructor `DiscoveryEngine(catalog:CatalogService)`; async `run(query:str,profile:TasteProfile,mode:str="conversation",thread_id:str|None=None,history:list[dict]|None=None) -> DiscoveryResult`; async `identify_image(image:bytes,mime_type:str,query:str,profile:TasteProfile) -> DiscoveryResult`.

@@ -59,7 +59,8 @@ def test_editorial_dispatch_filters_before_limit_and_preserves_sources(shelf_cli
     data = response.json()
     assert catalog.calls == [("editorial", shelf, 200)]
     assert [t["id"] for t in data["items"]] == ["unknown", "safe"]
-    assert data["has_more"] is True
+    # This injected legacy adapter has no browse seam or resumable state.
+    assert data["has_more"] is False and data["next_cursor"] is None
     assert data["sources"] == ["fixture"] and data["warnings"] == ["Fixture warning"]
     assert all(t["sources"][0]["attribution"] == "Fixture attribution" for t in data["items"])
 
@@ -93,7 +94,7 @@ def test_bl_filter_keeps_eligible_candidates_beyond_first_fifty(shelf_client, mo
     monkeypatch.setattr(catalog, "editorial", editorial)
     data = c.get("/api/catalog?shelf=bl&limit=24").json()
     assert [t["id"] for t in data["items"]] == [f"unknown-{i}" for i in range(24)]
-    assert data["has_more"] is True
+    assert data["has_more"] is False and data["next_cursor"] is None
     assert c.get("/api/catalog?shelf=bl&allow_unknown=false").json()["items"] == []
 
 
