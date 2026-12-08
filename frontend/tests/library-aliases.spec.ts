@@ -2,7 +2,38 @@ import { test, expect } from "@playwright/test";
 const story = {
   id: "copy-fixture",
   title: "A reader fixture",
-  alternative_titles: ["Moonlit Promise", "月の約束"],
+  alternative_titles: [
+    "Moonlit Promise",
+    "月の約束",
+    "約束の森で月を待つ少女",
+    "La promesse sous la lune",
+    "Das Versprechen im Mondlicht",
+    "La promesa entre los árboles",
+    "달빛 아래의 약속",
+    "月光下的约定",
+    "Місячна обіцянка",
+    "A promessa ao luar",
+    "Il giardino delle promesse",
+    "Księżycowa obietnica",
+    "Slib za měsíčního svitu",
+    "A holdfény ígérete",
+    "Löftet under månen",
+    "Løftet i måneskinnet",
+    "Lupaus kuutamossa",
+    "De belofte bij maanlicht",
+    "Ay Işığındaki Söz",
+    "Janji di Bawah Bulan",
+    "Lời hứa dưới ánh trăng",
+    "คำสัญญาใต้แสงจันทร์",
+    "Pangako sa Ilalim ng Buwan",
+    "وعد تحت ضوء القمر",
+    "הבטחה לאור הירח",
+    "चाँदनी में किया वादा",
+    "The Promise of the Girl Who Waited in the Garden Beyond the Sleeping City",
+    "Letters from the Moonlit Garden — An Alternative Edition",
+    "月の約束 ～眠れる街の向こう側～",
+    "MoonlitPromiseWithoutSpacesForWrapping",
+  ],
   kind: "manga",
   content_rating: "unknown",
   genres: ["Romance"],
@@ -86,11 +117,17 @@ test("saved story aliases search without bypassing status filters and details ex
   await page.getByRole("button", { name: "All stories (1)" }).click();
   await page.getByRole("button", { name: "Update reading" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(
-    dialog.getByText("Also known as: Moonlit Promise · 月の約束"),
-  ).toBeVisible();
+  const aliases = dialog.locator(".other-titles");
+  await expect(aliases.locator("summary")).toHaveText("Other titles");
+  await expect(aliases).not.toHaveAttribute("open");
+  await expect(aliases.locator("li").first()).not.toBeVisible();
   await expect(
     dialog.getByText("manga · Content rating not confirmed"),
   ).toBeVisible();
-  await capture(page, "alternate-title-detail");
+  await capture(page, "alternate-title-collapsed");
+  await aliases.locator("summary").click();
+  await expect(aliases).toHaveAttribute("open", "");
+  await expect(aliases.locator("li")).toHaveText(story.alternative_titles);
+  await expect(aliases.locator("li").first()).toBeVisible();
+  await capture(page, "alternate-title-expanded");
 });

@@ -63,6 +63,8 @@ Page gutters and heading insets must agree across routes. Keep compact catalog n
 
 Keep configuration instructions, provider diagnostics, retrieval mechanics, scoring details and developer notes in documentation and observability, never in the reading interface. Map recognized failures to a short explanation and a useful next action; never display arbitrary server error bodies or warnings. Distinguish an empty search from unavailable results and content restrictions.
 
+Alternative titles belong in a collapsed “Other titles” disclosure, not a long paragraph beside the main title. Keep all names available on expansion and searchable; do not guess which language or alias the reader prefers.
+
 Provider descriptions can contain Markdown. Render that formatting as readable paragraphs, emphasis, headings and safe links; do not dump markup into a plain paragraph or rewrite the story. Keep synopses collapsed by default, give expanded prose the full dialog width, and prevent embedded HTML or images from executing or loading.
 
 Explain recommendations using observed preferences and title facts. Keep content-rating cautions, publisher and supplementary-provider links, privacy information and uncertainty about identification. Do not label internal ranking scores as enjoyment percentages. Describe image capabilities as attempts, not guaranteed availability or identification. Use ordinary language for content ratings and alternate titles.
