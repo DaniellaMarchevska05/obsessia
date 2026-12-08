@@ -1,6 +1,6 @@
 # Independent unique-username review
 
-**Current decision: APPROVED within the unique-username scope after review of the frozen implementation and independent targeted verification.** The claim-recovery P2 below is resolved. No remaining blocker was observed in migration, claim ownership, retry behavior, session isolation or the affected dialog. The reviewer made no implementation or Git changes and did not migrate the live database.
+**Current decision: APPROVED, including the reopened SQLite concurrent-claim race.** The claim-recovery P2 and subsequent SQLite race are resolved after independent targeted verification. No remaining blocker was observed in the reviewed scope. Prior PostgreSQL, data-preservation and UI conclusions remain unchanged. The reviewer made no implementation or Git changes and did not migrate the live database.
 
 ## Scope
 
@@ -11,6 +11,14 @@ Review the additive username registry, NFKC/trim/casefold uniqueness, registrati
 **P2 — claim retry after successful commit could strand the dialog.** Initially `claim_username` in `backend/app/main.py` returned `username_already_set` whenever the account already owned a claim, including an identical repeat. The UI mapped it to a generic failure. A successful database commit followed by a lost HTTP response, or completion in another tab, could therefore leave the claim dialog open indefinitely. This was reported from code inspection before freeze.
 
 **Resolution verified:** an already-owned account returns its current persisted user unchanged, including the concurrent-winner recovery path. Independent API probes confirmed identical and different-name retries return the same winner without renaming. Two concurrent requests for different free names by the same legacy account both returned the same persisted winner. The browser recovered after a simulated lost response and accepted that persisted name even when the retry proposed a different name.
+
+## SQLite race follow-up — resolved
+
+CI exposed an intermittent same-account reserved-name race: concurrent requests returned `[409, 200]` instead of both returning the persisted winner. The frozen fix starts SQLite `BEGIN IMMEDIATE` before reading claim ownership, serializing the ownership decision; PostgreSQL retains its existing row-lock path.
+
+Independent stress used a fresh temporary old-schema SQLite database: **30 rounds, 150 simultaneous same-account claims**, with case, whitespace and fullwidth variants. Every request returned 200 and the same persisted winner within its round. All 30 competing legacy-owner attempts returned `username_taken`; all 30 different-name retries returned the unchanged winner. Registry ownership, original password hashes, sessions and per-owner progress were preserved. The two deterministic SQLite serialization regressions also passed (**2 passed, 24 deselected**), covering same-account recovery and competing-owner exclusion.
+
+The reopened finding is approved as resolved. Root separately reports the final full backend run **205 passed, 88% coverage**, Ruff passed, and a healthy live PostgreSQL API restart. No additional frontend or PostgreSQL test run was performed by this reviewer for this SQLite-only follow-up.
 
 ## Initial observations
 

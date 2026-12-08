@@ -3,10 +3,11 @@
 import asyncio
 import hashlib
 import os
+import sqlite3
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Event
 
 import pytest
 from app import main, storage
@@ -14,7 +15,7 @@ from app.domain import CatalogResult
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 ORIGIN = {"Origin": "http://localhost:5173"}
@@ -357,6 +358,74 @@ def test_concurrent_claims_first_choice_wins(target, same_account, reserved):
         accounts, claims, _, sessions, records = inspect(c)
         assert len(accounts) == sessions == records == 2
         assert len([owner for _, owner in claims if owner is not None]) == 1
+
+
+@pytest.mark.parametrize("same_account", [False, True])
+def test_sqlite_claim_serializes_before_reading_ownership(tmp_path, monkeypatch, same_account):
+    path = tmp_path / "claims.db"
+    url = f"sqlite+aiosqlite:///{path}"
+    seed_legacy(url, ["Legacy", "LEGACY"])
+    ownership_read = Event()
+    release_first = Event()
+    second_authenticated = Event()
+    original_scalar = AsyncSession.scalar
+    original_get = AsyncSession.get
+
+    async def paused_scalar(self, statement, *args, **kwargs):
+        value = await original_scalar(self, statement, *args, **kwargs)
+        if (
+            not ownership_read.is_set()
+            and getattr(statement, "column_descriptions", [{}])[0].get("entity")
+            is storage.UsernameClaim
+        ):
+            assert value is None
+            ownership_read.set()
+            assert await asyncio.to_thread(release_first.wait, 10)
+        return value
+
+    async def observed_get(self, entity, *args, **kwargs):
+        value = await original_get(self, entity, *args, **kwargs)
+        if entity is storage.Session and ownership_read.is_set() and not release_first.is_set():
+            second_authenticated.set()
+        return value
+
+    monkeypatch.setattr(AsyncSession, "scalar", paused_scalar)
+    monkeypatch.setattr(AsyncSession, "get", observed_get)
+    with client(url) as c, ThreadPoolExecutor(2) as pool:
+
+        def claim(index):
+            return c.post(
+                "/api/auth/username",
+                headers=cookie(index),
+                json={"display_name": "Legacy"},
+            )
+
+        first = pool.submit(claim, 0)
+        try:
+            assert ownership_read.wait(10)
+            # The first request has only read unowned state, not mutated anything yet.
+            # A competing writer must already be excluded here, otherwise it could
+            # commit between that read and loading the reserved claim (the CI race).
+            probe = sqlite3.connect(path, timeout=0)
+            try:
+                with pytest.raises(sqlite3.OperationalError, match="locked"):
+                    probe.execute("BEGIN IMMEDIATE")
+            finally:
+                probe.rollback()
+                probe.close()
+            second = pool.submit(claim, 0 if same_account else 1)
+            assert second_authenticated.wait(10)
+        finally:
+            release_first.set()
+        winner, follower = first.result(timeout=10), second.result(timeout=10)
+        assert winner.status_code == 200
+        if same_account:
+            assert follower.status_code == 200
+            assert follower.json() == winner.json()
+        else:
+            assert follower.status_code == 409
+            assert follower.json()["detail"]["code"] == "username_taken"
+        assert dict(inspect(c)[1]) == {"legacy": "legacy-0"}
 
 
 def test_registry_database_constraints(target):

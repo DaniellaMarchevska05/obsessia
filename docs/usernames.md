@@ -13,7 +13,7 @@ Startup applies the additive `username_registry_v1` migration once, recorded in 
 - An affected owner may claim their previous shared name if nobody from that group has claimed it yet. An unrelated account cannot take that reservation. Other affected owners can choose another available name.
 - Invalid legacy names are left unchanged and unclaimed; their owners choose a valid name. No account is deleted or automatically renamed.
 
-The authenticated `POST /api/auth/username` endpoint completes this choice. It updates the account name and claim together while preserving the account ID, password, sessions, library and collections. This is not a general rename endpoint. The first successful choice wins; repeating completion returns the current persisted user unchanged, so a lost response or another browser tab cannot strand the reader.
+The authenticated `POST /api/auth/username` endpoint completes this choice. PostgreSQL locks the account row; SQLite acquires its write transaction before reading ownership, preventing a concurrent claim from committing between the ownership check and reservation update. It updates the account name and claim together while preserving the account ID, password, sessions, library and collections. This is not a general rename endpoint. The first successful choice wins; repeating completion returns the current persisted user unchanged, so a lost response or another browser tab cannot strand the reader.
 
 ## Upgrade
 

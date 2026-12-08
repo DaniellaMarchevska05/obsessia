@@ -27,7 +27,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.exc import IntegrityError
 
 hasher = PasswordHasher()
@@ -439,6 +439,10 @@ def create_app(database_url=None, catalog=None, discovery=None):
         account_id = authenticated.id
         key = username_key(body.display_name)
         async with sessions() as db:
+            if engine.dialect.name == "sqlite":
+                # SQLite ignores FOR UPDATE. Lock before either ownership read so
+                # a concurrent claim cannot commit between the check and CAS.
+                await db.execute(text("BEGIN IMMEDIATE"))
             account = await db.scalar(
                 select(Account).where(Account.id == account_id).with_for_update()
             )
