@@ -30,8 +30,13 @@ function authMessage(error: unknown, register: boolean): string {
     return "Could not connect. Check your connection and try again.";
   if (status === 401 && !register)
     return "Email or password is incorrect. Check your details and try again.";
-  if (status === 409 && register)
-    return "This email address is already registered. Sign in or use a different email.";
+  if (status === 409 && register && error instanceof ApiError) {
+    if (error.code === "username_taken")
+      return "Username is already taken. Choose another.";
+    if (error.code === "email_taken")
+      return "This email address is already registered. Sign in or use a different email.";
+    return "Account creation is unavailable right now. Please try again.";
+  }
   if (status === 429) return "Too many attempts. Wait a moment and try again.";
   if (status === 400 || status === 422)
     return "Check your account details and try again.";
@@ -107,13 +112,20 @@ function AuthForm({ register, setRegister, setUser, setAuth, loading }: Props) {
           );
           const errors: Record<string, string> = {};
           for (const field of fields) {
+            if (
+              field.name === "display_name" &&
+              !field.value.normalize("NFKC").trim()
+            ) {
+              errors[field.name] = "Enter a username.";
+              continue;
+            }
             if (field.checkValidity()) continue;
             errors[field.name] = field.validity.valueMissing
               ? field.name === "email"
                 ? "Enter your email address."
                 : field.name === "password"
                   ? "Enter your password."
-                  : "Enter a display name."
+                  : "Enter a username."
               : field.validity.typeMismatch
                 ? "Enter an email address like name@example.com."
                 : field.validity.tooShort
@@ -183,22 +195,26 @@ function AuthForm({ register, setRegister, setUser, setAuth, loading }: Props) {
         <div className="auth-fields">
           {register && (
             <label>
-              <span id="auth-name-label">Display name</span>
+              <span id="auth-name-label">Username</span>
               <input
                 aria-labelledby="auth-name-label"
                 name="display_name"
-                autoComplete="name"
+                autoComplete="username"
                 maxLength={100}
                 required
                 disabled={busy}
                 aria-invalid={!!validation.display_name || undefined}
                 aria-describedby={
-                  validation.display_name ? "name-error" : undefined
+                  validation.display_name ? "name-error" : "username-hint"
                 }
               />
-              {validation.display_name && (
+              {validation.display_name ? (
                 <small className="field-error" id="name-error">
                   {validation.display_name}
+                </small>
+              ) : (
+                <small id="username-hint">
+                  Usernames are case-insensitive.
                 </small>
               )}
             </label>

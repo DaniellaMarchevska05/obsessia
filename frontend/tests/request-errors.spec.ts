@@ -98,3 +98,92 @@ test("validation and throttling keep useful instructions without echoing interna
     expect(result).toEqual({ status, message });
   }
 });
+
+test("conflict codes are allowlisted only for their exact account endpoints and 409", async ({
+  page,
+}) => {
+  for (const [path, status, detail, code, message] of [
+    [
+      "/auth/register",
+      409,
+      { code: "username_taken" },
+      "username_taken",
+      "Username is already taken. Choose another.",
+    ],
+    [
+      "/auth/register",
+      409,
+      { code: "email_taken" },
+      "email_taken",
+      "This email address is already registered. Sign in or use a different email.",
+    ],
+    [
+      "/auth/register",
+      409,
+      { code: "PRIVATE_CODE" },
+      undefined,
+      "Account creation is unavailable right now. Please try again.",
+    ],
+    [
+      "/auth/register",
+      409,
+      "PRIVATE_DETAIL",
+      undefined,
+      "Account creation is unavailable right now. Please try again.",
+    ],
+    [
+      "/auth/login",
+      409,
+      { code: "email_taken" },
+      undefined,
+      "This item has changed. Refresh and try again.",
+    ],
+    [
+      "/auth/login",
+      401,
+      { code: "username_taken" },
+      undefined,
+      "Email or password is incorrect.",
+    ],
+    [
+      "/auth/register",
+      503,
+      { code: "email_taken" },
+      undefined,
+      "Something went wrong. Please try again.",
+    ],
+    [
+      "/auth/username",
+      409,
+      { code: "username_taken" },
+      "username_taken",
+      "Username is already taken. Choose another.",
+    ],
+    [
+      "/auth/username",
+      409,
+      { code: "email_taken" },
+      undefined,
+      "We couldn’t save your username. Please try again.",
+    ],
+    [
+      "/auth/username",
+      409,
+      { code: "username_already_set" },
+      undefined,
+      "We couldn’t save your username. Please try again.",
+    ],
+  ] as const) {
+    await page.route("**/api" + path, (route) =>
+      route.fulfill({ status, json: { detail, message: "PRIVATE_MESSAGE" } }),
+    );
+    const result = await page.evaluate(async (path) => {
+      try {
+        await (await import("/src/api.ts")).api(path, "POST", {});
+      } catch (error: any) {
+        return { code: error.code, message: error.message };
+      }
+    }, path);
+    expect(result).toEqual({ code, message });
+  }
+});

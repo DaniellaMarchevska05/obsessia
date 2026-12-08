@@ -1,4 +1,9 @@
-export type User = { id: string; email: string; display_name: string };
+export type User = {
+  id: string;
+  email: string;
+  display_name: string;
+  needs_username?: boolean;
+};
 export type Title = {
   id: string;
   title: string;
@@ -50,25 +55,39 @@ export const defaultTaste: Taste = {
   spoiler_safe: true,
   novelty_weight: 0.25,
 };
+export type RegistrationConflictCode = "username_taken" | "email_taken";
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: RegistrationConflictCode,
   ) {
     super(message);
   }
 }
 export class StaleRequest extends Error {}
-function requestMessage(status: number, path: string): string {
+function requestMessage(
+  status: number,
+  path: string,
+  code?: RegistrationConflictCode,
+): string {
   if (status === 401)
     return path === "/auth/login"
       ? "Email or password is incorrect."
       : "Please sign in again to continue.";
   if (status === 403) return "You don't have permission to make this change.";
   if (status === 404) return "This item isn't available.";
+  if (status === 409 && path === "/auth/username")
+    return code === "username_taken"
+      ? "Username is already taken. Choose another."
+      : "We couldn’t save your username. Please try again.";
   if (status === 409)
     return path === "/auth/register"
-      ? "This email address is already registered. Sign in or use a different email."
+      ? code === "email_taken"
+        ? "This email address is already registered. Sign in or use a different email."
+        : code === "username_taken"
+          ? "Username is already taken. Choose another."
+          : "Account creation is unavailable right now. Please try again."
       : "This item has changed. Refresh and try again.";
   if (status === 410)
     return "These results have expired. Refresh to continue browsing.";
@@ -134,7 +153,22 @@ async function request<T = any>(
         invalidateSession();
         window.dispatchEvent(new Event("session-expired"));
       }
-      throw new ApiError(r.status, requestMessage(r.status, path));
+      let code: RegistrationConflictCode | undefined;
+      if (
+        r.status === 409 &&
+        (path === "/auth/register" || path === "/auth/username")
+      ) {
+        const payload = await r.json().catch(() => null);
+        const candidate = payload?.detail?.code;
+        if (
+          candidate === "username_taken" ||
+          (path === "/auth/register" && candidate === "email_taken")
+        )
+          code = candidate;
+        if (owner !== generation || controller.signal.aborted)
+          throw new StaleRequest();
+      }
+      throw new ApiError(r.status, requestMessage(r.status, path, code), code);
     }
     const data =
       r.status === 204

@@ -90,7 +90,15 @@ test("auth states have compact accessible feedback at desktop tablet mobile and 
     const pending = waiting;
     if (pending) await pending.promise;
     if (status === 0) return r.abort("failed");
-    return r.fulfill({ status, json: { detail: "PRIVATE_SERVER_CANARY" } });
+    return r.fulfill({
+      status,
+      json: {
+        detail:
+          status === 409
+            ? { code: "email_taken", message: "PRIVATE_SERVER_CANARY" }
+            : "PRIVATE_SERVER_CANARY",
+      },
+    });
   });
   for (const [width, height] of [
     [1440, 1000],
@@ -159,7 +167,7 @@ test("auth states have compact accessible feedback at desktop tablet mobile and 
       .click();
     await expect(dialog.getByRole("alert")).toHaveCount(0);
     await capture(page, `${prefix}-registration`);
-    await page.getByLabel("Display name").fill("Robin");
+    await page.getByLabel("Username").fill("Robin");
     await fill(page);
     status = 409;
     await submit.click();
@@ -232,10 +240,7 @@ test("auth validation uses native constraints with associated inline errors and 
   await page
     .getByRole("button", { name: "Create an account", exact: true })
     .click();
-  await expect(page.getByLabel("Display name")).toHaveAttribute(
-    "maxlength",
-    "100",
-  );
+  await expect(page.getByLabel("Username")).toHaveAttribute("maxlength", "100");
   await expect(password).toHaveAttribute("autocomplete", "new-password");
 });
 
@@ -267,7 +272,7 @@ test("auth edits and mode changes discard failed payloads and primary submits cu
     .click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Retry/ })).toHaveCount(0);
-  await page.getByLabel("Display name").fill("Robin");
+  await page.getByLabel("Username").fill("Robin");
   await fill(page, "new@example.test");
   await page.getByRole("dialog").locator(".primary").click();
   await expect(page.getByRole("alert")).toBeVisible();
@@ -313,7 +318,7 @@ test("pending auth rejects duplicates and late dismissed login cannot replace a 
   await page
     .getByRole("button", { name: "Create an account", exact: true })
     .click();
-  await page.getByLabel("Display name").fill("Current reader");
+  await page.getByLabel("Username").fill("Current reader");
   await fill(page);
   await page
     .getByRole("button", { name: "Create account", exact: true })
@@ -343,4 +348,231 @@ test("session invalidation releases busy auth without accepting an obsolete resp
   delayed.release();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator(".account-name")).toHaveCount(0);
+});
+
+test("registration validates nonblank usernames and distinguishes only allowlisted conflicts", async ({
+  page,
+}) => {
+  await base(page);
+  await page
+    .getByRole("button", { name: "Create an account", exact: true })
+    .click();
+  let writes = 0;
+  let code = "username_taken";
+  await page.route("**/api/auth/register", (route) => {
+    writes++;
+    expect(route.request().postDataJSON().display_name).toBe(
+      "月の読者 Ｒｏｂｉｎ",
+    );
+    return route.fulfill({
+      status: 409,
+      json: { detail: { code, message: "PRIVATE_CONFLICT_CANARY" } },
+    });
+  });
+  const username = page.getByLabel("Username", { exact: true });
+  await expect(username).toHaveAttribute("autocomplete", "username");
+  await fill(page);
+  await username.fill(" 　");
+  await page
+    .getByRole("button", { name: "Create account", exact: true })
+    .click();
+  await expect(username).toBeFocused();
+  await expect(username).toHaveAttribute("aria-invalid", "true");
+  await expect(username).toHaveAccessibleDescription("Enter a username.");
+  expect(writes).toBe(0);
+  await username.fill("月の読者 Ｒｏｂｉｎ");
+  for (const [nextCode, message] of [
+    ["username_taken", "Username is already taken. Choose another."],
+    [
+      "email_taken",
+      "This email address is already registered. Sign in or use a different email.",
+    ],
+    [
+      "unexpected",
+      "Account creation is unavailable right now. Please try again.",
+    ],
+  ]) {
+    code = nextCode;
+    await page
+      .getByRole("button", { name: "Create account", exact: true })
+      .click();
+    await expect(page.getByRole("alert")).toHaveText(message);
+    await expect(page.getByRole("dialog")).not.toContainText(
+      "PRIVATE_CONFLICT_CANARY",
+    );
+  }
+  expect(writes).toBe(3);
+});
+
+test("shared legacy name requires explicit claim with collision recovery and keyboard containment", async ({
+  page,
+}) => {
+  let claimed = false;
+  let collision = true;
+  let accountReads = 0;
+  let logouts = 0;
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me")
+      return route.fulfill({
+        json: { user: { ...user, needs_username: true } },
+      });
+    if (path === "/api/auth/logout") {
+      logouts++;
+      return route.fulfill({ json: {} });
+    }
+    if (path === "/api/auth/username") {
+      expect(route.request().postDataJSON()).toEqual({
+        display_name: "月の読者",
+      });
+      if (collision)
+        return route.fulfill({
+          status: 409,
+          json: {
+            detail: { code: "username_taken", message: "PRIVATE_CLAIM_CANARY" },
+          },
+        });
+      claimed = true;
+      return route.fulfill({
+        json: {
+          user: { ...user, display_name: "月の読者", needs_username: false },
+        },
+      });
+    }
+    if (path === "/api/taste" || path === "/api/catalog") accountReads++;
+    return route.fulfill({
+      json: path === "/api/taste" ? taste : { items: [] },
+    });
+  });
+  await page.goto("/");
+  const dialog = page.getByRole("dialog", { name: "Choose a username" });
+  await expect(dialog).toBeVisible();
+  const username = page.getByLabel("Username", { exact: true });
+  await expect(username).toHaveValue(user.display_name);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  expect(logouts).toBe(0);
+  expect(accountReads).toBe(0);
+  await username.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.getByRole("button", { name: "Sign out" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(username).toBeFocused();
+  await username.fill("月の読者");
+  await dialog.getByRole("button", { name: "Save username" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Username is already taken. Choose another.",
+  );
+  await expect(dialog).not.toContainText("PRIVATE_CLAIM_CANARY");
+  for (const [width, height] of [
+    [1440, 1000],
+    [768, 1024],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const path = test.info().outputPath(`username-claim-${width}.png`);
+    await page.screenshot({ path });
+    await test
+      .info()
+      .attach(`username-claim-${width}`, { path, contentType: "image/png" });
+  }
+  collision = false;
+  await dialog.getByRole("button", { name: "Save username" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".account-name")).toHaveText("月の読者");
+  expect(claimed).toBe(true);
+});
+
+test("signing out during username claim prevents its late response replacing another account", async ({
+  page,
+}) => {
+  const delayed = gate();
+  let started = false;
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me")
+      return route.fulfill({
+        json: { user: { ...user, needs_username: true } },
+      });
+    if (path === "/api/auth/username") {
+      started = true;
+      await delayed.promise;
+      return route.fulfill({
+        json: {
+          user: {
+            ...user,
+            display_name: "Obsolete name",
+            needs_username: false,
+          },
+        },
+      });
+    }
+    if (path === "/api/auth/login")
+      return route.fulfill({
+        json: { user: { ...user, id: "reader-b", display_name: "Reader B" } },
+      });
+    return route.fulfill({
+      json: path === "/api/taste" ? taste : { items: [] },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Save username" }).click();
+  await expect.poll(() => started).toBe(true);
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await fill(page);
+  await page.getByRole("dialog").locator(".primary").click();
+  await expect(page.locator(".account-name")).toHaveText("Reader B");
+  delayed.release();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".account-name")).toHaveText("Reader B");
+});
+
+test("username claim fails closed on malformed success and exposes failed sign-out recovery", async ({
+  page,
+}) => {
+  let responseUser: any = { ...user, display_name: "New name" };
+  let failLogout = true;
+  let catalogReads = 0;
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me")
+      return route.fulfill({
+        json: { user: { ...user, needs_username: true } },
+      });
+    if (path === "/api/auth/username")
+      return route.fulfill({ json: { user: responseUser } });
+    if (path === "/api/auth/logout")
+      return route.fulfill({ status: failLogout ? 503 : 200, json: {} });
+    if (path === "/api/catalog") catalogReads++;
+    return route.fulfill({ json: { items: [] } });
+  });
+  await page.goto("/");
+  const dialog = page.getByRole("dialog", { name: "Choose a username" });
+  await dialog.getByRole("button", { name: "Save username" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "We couldn’t save your username. Please try again.",
+  );
+  responseUser = { ...user, id: "another-reader", needs_username: false };
+  await dialog.getByRole("button", { name: "Save username" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "We couldn’t save your username. Please try again.",
+  );
+  expect(catalogReads).toBe(0);
+  await dialog.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Something went wrong. Please try again.",
+  );
+  await expect(
+    dialog.getByRole("button", { name: "Retry sign out" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  expect(catalogReads).toBe(0);
+  failLogout = false;
+  await dialog.getByRole("button", { name: "Retry sign out" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Sign in", exact: true }),
+  ).toBeVisible();
 });

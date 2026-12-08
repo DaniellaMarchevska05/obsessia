@@ -42,7 +42,7 @@ def client(tmp_path):
 def register(c, email="a@example.com"):
     return c.post(
         "/api/auth/register",
-        json={"email": email, "password": "a secure password"},
+        json={"email": email, "password": "a secure password", "display_name": email.split("@")[0]},
         headers={"Origin": "http://localhost:5173"},
     )
 

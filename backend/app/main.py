@@ -10,7 +10,16 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 from app.domain import TasteProfile, Title
-from app.storage import Account, Base, Record, Session, database
+from app.storage import (
+    Account,
+    Record,
+    Session,
+    UsernameClaim,
+    database,
+    initialize_database,
+    username_display,
+    username_key,
+)
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
@@ -18,7 +27,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.exc import IntegrityError
 
 hasher = PasswordHasher()
@@ -41,6 +50,23 @@ class Credentials(BaseModel):
         ):
             raise ValueError("Invalid email")
         return value
+
+
+class UsernameInput(BaseModel):
+    display_name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("display_name")
+    @classmethod
+    def valid_username(cls, value):
+        return username_display(value)
+
+
+def account_conflict(code):
+    messages = {
+        "email_taken": "This email address is already registered. Sign in or use a different email.",
+        "username_taken": "This username is already taken. Choose a different username.",
+    }
+    return HTTPException(409, {"code": code, "message": messages[code]})
 
 
 class LibraryInput(BaseModel):
@@ -121,8 +147,7 @@ def create_app(database_url=None, catalog=None, discovery=None):
 
     @asynccontextmanager
     async def lifespan(app):
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
+        await initialize_database(engine)
         if catalog is None:
             from app.catalog.service import CatalogService
 
@@ -209,8 +234,17 @@ def create_app(database_url=None, catalog=None, discovery=None):
             raise HTTPException(401, "Authentication required")
         return account
 
-    def public(account):
-        return {"id": account.id, "email": account.email, "display_name": account.display_name}
+    async def public(account):
+        async with sessions() as db:
+            owned = await db.scalar(
+                select(UsernameClaim.normalized_key).where(UsernameClaim.account_id == account.id)
+            )
+        return {
+            "id": account.id,
+            "email": account.email,
+            "display_name": account.display_name,
+            "needs_username": owned is None,
+        }
 
     async def records(owner, kind):
         async with sessions() as db:
@@ -335,21 +369,37 @@ def create_app(database_url=None, catalog=None, discovery=None):
 
     @app.post("/api/auth/{action}")
     async def auth(action: Literal["register", "login"], body: Credentials, response: Response):
+        if action == "register":
+            try:
+                name = username_display(body.display_name)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
+            key = username_key(name)
         async with sessions() as db:
             account = await db.scalar(select(Account).where(Account.email == body.email))
             if action == "register":
                 if account:
-                    raise HTTPException(409, "Account unavailable") from None
+                    raise account_conflict("email_taken")
+                if await db.get(UsernameClaim, key):
+                    raise account_conflict("username_taken")
                 account = Account(
+                    id=str(uuid.uuid4()),
                     email=body.email,
                     password=await asyncio.to_thread(hasher.hash, body.password),
-                    display_name=body.display_name.strip() or body.email.split("@")[0],
+                    display_name=name,
                 )
                 db.add(account)
                 try:
                     await db.flush()
+                    db.add(UsernameClaim(normalized_key=key, account_id=account.id))
+                    await db.flush()
                 except IntegrityError:
-                    raise HTTPException(409, "Account unavailable") from None
+                    await db.rollback()
+                    if await db.scalar(select(Account.id).where(Account.email == body.email)):
+                        raise account_conflict("email_taken") from None
+                    if await db.get(UsernameClaim, key):
+                        raise account_conflict("username_taken") from None
+                    raise
             else:
                 try:
                     await asyncio.to_thread(
@@ -377,11 +427,82 @@ def create_app(database_url=None, catalog=None, discovery=None):
             max_age=604800,
             path="/",
         )
-        return {"user": public(account)}
+        return {"user": await public(account)}
 
     @app.get("/api/auth/me")
     async def me(request: Request):
-        return {"user": public(await user(request))}
+        return {"user": await public(await user(request))}
+
+    @app.post("/api/auth/username")
+    async def claim_username(body: UsernameInput, request: Request):
+        authenticated = await user(request)
+        account_id = authenticated.id
+        key = username_key(body.display_name)
+        async with sessions() as db:
+            if engine.dialect.name == "sqlite":
+                # SQLite ignores FOR UPDATE. Lock before either ownership read so
+                # a concurrent claim cannot commit between the check and CAS.
+                await db.execute(text("BEGIN IMMEDIATE"))
+            account = await db.scalar(
+                select(Account).where(Account.id == account_id).with_for_update()
+            )
+            if account is None:
+                raise HTTPException(401, "Authentication required")
+            if (
+                await db.scalar(
+                    select(UsernameClaim.normalized_key).where(
+                        UsernameClaim.account_id == account_id
+                    )
+                )
+                is not None
+            ):
+                return {"user": await public(account)}
+            claim = await db.get(UsernameClaim, key)
+            try:
+                if claim:
+                    if claim.account_id is not None or key != username_key(account.display_name):
+                        raise account_conflict("username_taken")
+                    claimed = await db.execute(
+                        update(UsernameClaim)
+                        .where(
+                            UsernameClaim.normalized_key == key,
+                            UsernameClaim.account_id.is_(None),
+                        )
+                        .values(account_id=account_id)
+                    )
+                    if claimed.rowcount != 1:
+                        if (
+                            await db.scalar(
+                                select(UsernameClaim.normalized_key).where(
+                                    UsernameClaim.account_id == account_id
+                                )
+                            )
+                            is not None
+                        ):
+                            await db.refresh(account)
+                            return {"user": await public(account)}
+                        raise account_conflict("username_taken")
+                else:
+                    db.add(UsernameClaim(normalized_key=key, account_id=account_id))
+                await db.flush()
+                account.display_name = body.display_name
+                await db.commit()
+            except IntegrityError:
+                await db.rollback()
+                if (
+                    await db.scalar(
+                        select(UsernameClaim.normalized_key).where(
+                            UsernameClaim.account_id == account_id
+                        )
+                    )
+                    is not None
+                ):
+                    account = await db.get(Account, account_id, populate_existing=True)
+                    return {"user": await public(account)}
+                if await db.get(UsernameClaim, key):
+                    raise account_conflict("username_taken") from None
+                raise
+        return {"user": await public(account)}
 
     # Registered before the dynamic auth route is resolved via explicit route ordering below.
     @app.post("/api/auth/logout")
@@ -624,8 +745,10 @@ def create_app(database_url=None, catalog=None, discovery=None):
         history = (data or {}).get("history", [])
         p = await profile(request, inferred=True)
         feedback = await history_feedback(a.id)
-        memory = [{"role": "discovery_state", "plan": (data or {}).get("intent", {})},
-                  {"role": "feedback", "signals": feedback}] + history[-16:]
+        memory = [
+            {"role": "discovery_state", "plan": (data or {}).get("intent", {})},
+            {"role": "feedback", "signals": feedback},
+        ] + history[-16:]
         result = await app.state.discovery.run(body.query, p, body.mode, id, memory)
         result.items = [r for r in result.items if allowed(r.title, p, feedback)]
         result.thread_id = id
