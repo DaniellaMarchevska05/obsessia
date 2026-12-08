@@ -31,7 +31,7 @@ function authMessage(error: unknown, register: boolean): string {
   if (status === 401 && !register)
     return "Email or password is incorrect. Check your details and try again.";
   if (status === 409 && register)
-    return "We couldn’t create an account with these details. Try signing in instead.";
+    return "This email address is already registered. Sign in or use a different email.";
   if (status === 429) return "Too many attempts. Wait a moment and try again.";
   if (status === 400 || status === 422)
     return "Check your account details and try again.";

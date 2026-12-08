@@ -164,7 +164,7 @@ test("auth states have compact accessible feedback at desktop tablet mobile and 
     status = 409;
     await submit.click();
     await expect(dialog.getByRole("alert")).toContainText(
-      "Try signing in instead.",
+      "This email address is already registered. Sign in or use a different email.",
     );
     await capture(page, `${prefix}-409`);
     waiting = gate();
