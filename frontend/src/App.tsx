@@ -12,6 +12,7 @@ import {
 } from "./api";
 import { useOperation } from "./requests";
 import { TitleDialog } from "./TitleDialog";
+import { UsernameDialog } from "./UsernameDialog";
 import { AuthDialog } from "./AuthDialog";
 import { LibraryPage } from "./LibraryPage";
 import { CollectionsPage } from "./CollectionsPage";
@@ -88,7 +89,8 @@ function App() {
     await operate(fn);
   };
   const owner = user?.id || "anonymous";
-  const hydrated = authReady && tasteReady && tasteOwner === owner;
+  const hydrated =
+    authReady && !user?.needs_username && tasteReady && tasteOwner === owner;
   const home =
     page === "Explore" &&
     view === "browse" &&
@@ -155,6 +157,7 @@ function App() {
     setTasteOwner(null);
     setTasteError("");
     const controller = new AbortController();
+    if (user?.needs_username) return () => controller.abort();
     if (user)
       api<Taste>("/taste", "GET", undefined, controller.signal)
         .then((value) => {
@@ -274,14 +277,17 @@ function App() {
     return () => window.removeEventListener("session-expired", expire);
   }, []);
   const signOut = () => {
+    const claimUser = user?.needs_username ? user : null;
     invalidateSession();
     const generation = sessionVersion();
     setAuthReady(false);
     setBootstrapError("");
     clearPrivate();
+    if (claimUser) setUser(claimUser);
     run(async () => {
       await api("/auth/logout", "POST");
       if (generation !== sessionVersion()) return;
+      if (claimUser) clearPrivate();
       setAuthReady(true);
       setNotice("You are signed out.");
     });
@@ -322,6 +328,17 @@ function App() {
       onSelect={setSelected}
     />
   );
+  if (user?.needs_username)
+    return (
+      <UsernameDialog
+        key={user.id}
+        user={user}
+        onComplete={acceptUser}
+        onSignOut={signOut}
+        signingOut={mutating}
+        signOutError={mutationError}
+      />
+    );
   return (
     <>
       <a className="skip" href="#main">

@@ -15,7 +15,9 @@ test("real account, preferences, collection and reading lifecycle", async ({
   await page
     .getByRole("button", { name: "Create an account", exact: true })
     .click();
-  await page.getByLabel("Display name").fill("UI test reader");
+  await page
+    .getByLabel("Username")
+    .fill(`UI reader ${Date.now()} ${test.info().project.name}`);
   await page
     .getByLabel("Email", { exact: true })
     .fill(`reader-${Date.now()}-${test.info().project.name}@example.test`);

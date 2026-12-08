@@ -38,7 +38,7 @@ Optional integrations are explicitly reported through `/api/capabilities`. Confi
 
 ## PostgreSQL and Docker
 
-For a local PostgreSQL instance, set `DATABASE_URL=postgresql+asyncpg://USER:PASSWORD@HOST:5432/obsessia` before launch. The app creates its MVP schema on startup. Back up the database before future schema changes; this release has no schema migration history yet.
+For a local PostgreSQL instance, set `DATABASE_URL=postgresql+asyncpg://USER:PASSWORD@HOST:5432/obsessia` before launch. Startup creates missing tables and applies the locked, transactional `username_registry_v1` backfill once. Back up the database before upgrading, stop old API writers, then start the updated API; do not mix old and new authentication versions during this migration. Existing accounts, sessions and reading data are retained. Unique existing names are reserved for their owners; accounts sharing a name choose a unique username on their next sign-in. See [username migration details](docs/usernames.md).
 
 For Docker, retain the sibling `mangaupdates-mcp` checkout, set a random URL-safe `POSTGRES_PASSWORD` in `.env`, then:
 
