@@ -823,11 +823,27 @@ dialog > h2 {
 .synopsis {
   margin: 0;
 }
+.other-titles summary,
 .synopsis summary {
   min-height: var(--control-height);
   padding-block: var(--space-3);
   cursor: pointer;
   font-weight: var(--weight-semibold);
+}
+.other-titles summary {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+}
+.other-titles ul {
+  margin: var(--rhythm-tight) 0 0;
+  padding-left: var(--space-6);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  overflow-wrap: anywhere;
+}
+.other-titles li + li {
+  margin-top: var(--rhythm-tight);
 }
 .synopsis summary small {
   margin-left: var(--space-2);

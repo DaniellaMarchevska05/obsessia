@@ -72,13 +72,6 @@ function TitleEditor({
           </small>
           <h2 id="title-title">{selected.title}</h2>
           <p>{selected.genres.join(" · ")}</p>
-          {selected.alternative_titles?.length ? (
-            <p>
-              <small>
-                Also known as: {selected.alternative_titles.join(" · ")}
-              </small>
-            </p>
-          ) : null}
           {selected.sources
             .filter((s) => !isMangaUpdatesSource(s))
             .map((s, i) => (
@@ -94,6 +87,16 @@ function TitleEditor({
             ))}
         </div>
       </div>
+      {selected.alternative_titles?.length ? (
+        <details className="other-titles">
+          <summary>Other titles</summary>
+          <ul>
+            {selected.alternative_titles.map((title, index) => (
+              <li key={index}>{title}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
       <details className="synopsis">
         <summary>
           Synopsis <small>May contain spoilers</small>
