@@ -67,8 +67,8 @@ function requestMessage(status: number, path: string): string {
   if (status === 403) return "You don't have permission to make this change.";
   if (status === 404) return "This item isn't available.";
   if (status === 409)
-    return path.startsWith("/auth/")
-      ? "These account details are unavailable. Try signing in instead."
+    return path === "/auth/register"
+      ? "This email address is already registered. Sign in or use a different email."
       : "This item has changed. Refresh and try again.";
   if (status === 410)
     return "These results have expired. Refresh to continue browsing.";
