@@ -57,7 +57,7 @@ Page gutters and heading insets must agree across routes. Keep compact catalog n
 - **Progressive browsing:** homepage shelves show the fetched batch in a local horizontal scroll region. Use icon-only chevrons at the left and right ends of the cover row, outside the artwork, with 44px hit areas and descriptive accessible names. Keep boundary states clear and preserve swipe/keyboard scrolling; do not put Previous/Next text buttons below the shelf. Category and search results use an explicit Load more action below the grid. Keep existing covers, reading position and keyboard focus while requesting another batch. Show an accessible loading status; failures offer retry without clearing prior results. Changing the query, account or content choices starts a fresh result set. Never label a bounded preview as the complete catalog.
 - **Collections and library:** forms wrap into useful columns before they become cramped. Long user names, collection names, title names and descriptions must wrap without pushing actions out of reach.
 - **Dialogs:** constrain width by task, reserve close-button space, cap height to the viewport, and allow internal scrolling. Title details and legal copy may be wider than authentication.
-- **Feedback:** loading, empty, permission, error and saved states use the same type and spacing rules. Do not invent content to fill empty space.
+- **Feedback:** loading, empty, permission, error and saved states use the same type and spacing rules. Keep the normal cursor on disabled controls; show pending work through button labels and local status instead of forcing the system wait cursor. Do not invent content to fill empty space.
 
 ## Reader-facing language
 

@@ -208,6 +208,10 @@ test("load more retains cards during failure and retry, deduplicates, and ends o
   await expect(
     page.getByRole("button", { name: "Loading more…" }),
   ).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Loading more…" })).toHaveCSS(
+    "cursor",
+    "default",
+  );
   await expect(page.locator(".titlecard")).toHaveCount(24);
   delayed.release();
   await page.getByRole("button", { name: "Try loading more again" }).click();
