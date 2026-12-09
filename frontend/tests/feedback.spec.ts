@@ -267,6 +267,10 @@ test("editing a pending taste save keeps late failure visible without a discarde
   await expect(
     page.getByRole("button", { name: "Save my taste" }),
   ).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save my taste" })).toHaveCSS(
+    "cursor",
+    "default",
+  );
   await page.getByLabel("Preferred genres").fill("Fantasy");
   release();
   await expect(page.getByRole("alert")).toContainText("Something went wrong.");

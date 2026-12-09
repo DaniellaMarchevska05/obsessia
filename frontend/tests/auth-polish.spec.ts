@@ -158,6 +158,7 @@ test("auth states have compact accessible feedback at desktop tablet mobile and 
     await expect(dialog.locator(':scope > [role="status"]')).toHaveText(
       "Signing in…",
     );
+    await expect(submit).toHaveCSS("cursor", "default");
     await capture(page, `${prefix}-loading`);
     waiting.release();
     waiting = null;
