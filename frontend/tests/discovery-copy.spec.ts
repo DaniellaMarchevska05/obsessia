@@ -111,7 +111,9 @@ test("no image analysis is explained without diagnostics or a claimed match", as
             ? { ocr: false, vision: false }
             : path === "/api/identify-image"
               ? {
-                  message: "I could not identify this image.",
+                  message:
+                    "Image search is unavailable right now. I haven’t analyzed this image.",
+                  route: "image_unavailable",
                   items: [],
                   warnings: [
                     "No visual analysis was performed.",
@@ -136,11 +138,9 @@ test("no image analysis is explained without diagnostics or a claimed match", as
   await page
     .getByRole("button", { name: "Identify image", exact: true })
     .click();
-  await expect(page.getByRole("status")).toHaveText(
-    "We couldn’t identify this image. Try a clearer image or describe what you remember.",
-  );
+  await expect(page.getByRole("status")).toHaveCount(0);
   await expect(page.locator(".bubble.assistant")).toContainText(
-    "I could not identify this image.",
+    "Image search is unavailable right now. I haven’t analyzed this image.",
   );
   await expect(page.locator("main")).not.toContainText("SECRET");
 });
@@ -202,4 +202,115 @@ test("malformed discovery stays safe while local image validation stays useful",
     "Choose an image smaller than 5 MB.",
   );
   expect(imageRequests).toBe(0);
+});
+
+test("image outcomes keep the result explanation without misleading warning notices", async ({
+  page,
+}) => {
+  // Synthetic response evidence only: no image-analysis services are called.
+  let result: any;
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({
+      json:
+        path === "/api/auth/me"
+          ? { user: { id: "image-reader", display_name: "Reader" } }
+          : path === "/api/taste"
+            ? taste
+            : path === "/api/capabilities"
+              ? { ocr: true, vision: true }
+              : path === "/api/identify-image"
+                ? result
+                : { items: [] },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Find a story", exact: true }).click();
+  await page.getByRole("button", { name: "From an image" }).click();
+  await capture(page, "fixture-image-default");
+  for (const [state, route, message, items, warnings] of [
+    [
+      "no-match",
+      "image_unidentified",
+      "I couldn’t identify a matching story from this image.",
+      [],
+      ["No image identification was made."],
+    ],
+    [
+      "failed-analysis",
+      "image_unavailable",
+      "Image search is unavailable right now. I haven’t analyzed this image.",
+      [],
+      ["No visual analysis was performed."],
+    ],
+    [
+      "matched",
+      "image_candidates",
+      "These are possible matches based on clues in your image, not a confirmed identification.",
+      [
+        {
+          title: story,
+          reasons: ["A title clue matches this story."],
+          cautions: [],
+        },
+      ],
+      ["Local OCR was unavailable or could not read this image."],
+    ],
+  ] as const) {
+    await page.getByRole("button", { name: "New conversation" }).click();
+    result = {
+      route,
+      message,
+      items,
+      warnings: [...warnings, "PRIVATE_IMAGE_DIAGNOSTIC"],
+      thread_id: null,
+    };
+    await page.locator("input[type=file]").setInputFiles({
+      name: "synthetic.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("synthetic image fixture"),
+    });
+    await page
+      .getByRole("button", { name: "Identify image", exact: true })
+      .click();
+    await expect(page.locator(".bubble.assistant")).toHaveText(
+      "OBSESSIA" + message,
+    );
+    await expect(page.getByRole("status")).toHaveCount(0);
+    await expect(page.locator(".titlecard")).toHaveCount(items.length);
+    await expect(page.locator("main")).not.toContainText(
+      /clearer image|couldn’t read the text|PRIVATE_IMAGE_DIAGNOSTIC/,
+    );
+    await capture(page, "fixture-image-" + state);
+  }
+  result.warnings.push(
+    "A retrieval branch was unavailable; other branches continued.",
+  );
+  await page
+    .getByRole("button", { name: "Identify image", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Some stories could not be loaded. You can browse these or try again.",
+  );
+  for (const warning of [
+    "Some image catalog searches were unavailable; results may be incomplete.",
+    "Some image candidates could not be checked against catalog details.",
+  ]) {
+    result.warnings = [warning, "PRIVATE_IMAGE_DIAGNOSTIC"];
+    await page
+      .getByRole("button", { name: "Identify image", exact: true })
+      .click();
+    await expect(page.getByRole("status")).toHaveText(
+      "The search is incomplete. You can compare these possible matches or try again.",
+    );
+    await expect(page.locator(".bubble.assistant").last()).toHaveText(
+      "OBSESSIA" + result.message,
+    );
+    await expect(page.locator(".titlecard")).toHaveCount(1);
+    await expect(page.locator("main")).not.toContainText(
+      /clearer image|PRIVATE_IMAGE_DIAGNOSTIC/,
+    );
+    await expect(page.locator("main")).not.toContainText(warning);
+  }
+  await capture(page, "fixture-image-partial-match");
 });

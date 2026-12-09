@@ -27,6 +27,20 @@ The [19-case catalog sample](../evaluation/catalog.json) is editorial, not a ran
 
 The image evaluator renders two original title cards and one blank image, runs local Tesseract, and with `--live` resolves clues through the actual discovery/catalog path. It explicitly allows unknown-rated catalog candidates. Omit `--live` for OCR-only measurement. Keep optional model/vision/search/embedding configuration unset when reproducing the recorded OCR-only pipeline. This is **not a real manga-panel benchmark**, and a catalog candidate is not confirmed visual identification.
 
+For a supplied panel, configure the catalog and vision environment, then run:
+
+```sh
+uv run --env-file .env python -m evaluation.panel --live \
+  --image /path/to/your/panel.jpg \
+  --query 'het romance about an older woman and younger male lead, with some smut' \
+  --expected-title "I Shouldn't Have Slept With You" \
+  --allow-adult --allow-unknown --output evaluation/results/panel.json
+```
+
+The expected title is used only after discovery to score returned titles and aliases; it is never passed to the model or retrieval. Content flags affect only this evaluation, not saved reader preferences. The report records the image hash, clue text, candidate rank, model, and latency, without copying the image or its private path. Use an image you have permission to supply. A hit means the expected title appeared among candidates, not that visual identity was established. This opt-in command contacts the configured model and catalog; it is separate from offline CI. Do not describe a single panel result as an accuracy benchmark.
+
+The [2026-12-09 supplied-panel report](../evaluation/reports/panel-2026-12-09.json) records the reported failure: six unrelated candidates before the fix, then the expected title as the only candidate through the real upload endpoint in 21.99 seconds. The final request retained the user's `olderv women` typo; the baseline used `older women`. Both explicitly allowed adult and unknown-rated content in isolated test profiles. Partial catalog-detail failures remained visible in the response. This single case tests contextual retrieval, not general image-recognition accuracy; neither run used reverse-image search. The copyrighted panel is not included in the repository.
+
 ## Recorded results: 2026-12-04
 
 | Evidence | Measured result | Limit |
