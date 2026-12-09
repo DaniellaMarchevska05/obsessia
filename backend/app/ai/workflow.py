@@ -18,6 +18,7 @@ from app.domain import CatalogResult, DiscoveryResult, Recommendation, TasteProf
 from app.observability import operation
 from langgraph.graph import END, START, StateGraph
 
+from .image_candidates import find_candidates
 from .images import extract_text, validate_image
 from .models import ModelGateway
 from .parsing import GENRES, ParsedQuery, apply_query, parse_query
@@ -369,62 +370,49 @@ class DiscoveryEngine:
         self, image: bytes, mime_type: str, query: str, profile: TasteProfile
     ) -> DiscoveryResult:
         validate_image(image, mime_type)
-        warnings, clues = [], []
         with operation("discovery.image", kind="agent"):
-            if shutil.which("tesseract"):
-                try:
-                    async with self._ocr_slots:
-                        text = await extract_text(image)
-                    clues.extend(
-                        line.strip()[:160]
-                        for line in text.splitlines()
-                        if len(key(line)) >= 3 and any(c.isalpha() for c in line)
-                    )
-                except Exception:
-                    warnings.append("Local OCR was unavailable or could not read this image.")
-            if self.models.vision_available:
-                try:
-                    result = await self.models.vision(image, mime_type, query)
-                    clues = result.candidate_titles + clues
-                    if not clues and result.visible_text.strip():
-                        clues.append(result.visible_text[:160])
-                except Exception:
-                    warnings.append(
-                        "Configured vision provider unavailable; no visual identification was assumed."
-                    )
-            if not self.capabilities()["ocr"] and not self.models.vision_available:
+            try:
+                async with asyncio.timeout(175):
+                    return await self._identify_image(image, mime_type, query, profile)
+            except TimeoutError:
                 return DiscoveryResult(
-                    message="Image search is unavailable right now. I haven't analyzed this image.",
-                    warnings=["No visual analysis was performed."],
-                    route="image_unavailable",
-                )
-            clues = list(dict.fromkeys(c for c in clues if c.strip()))[:2]
-            if not clues:
-                return DiscoveryResult(
-                    message="I couldn't find a clear title clue in this image.",
-                    warnings=warnings + ["No image identification was made."],
+                    message="Image search took too long. I couldn't finish checking a match; please try again.",
                     route="image_unidentified",
+                    warnings=["Image identification deadline exceeded."],
                 )
-            result = await self.run(
-                ". ".join([query[:1000], " ".join(f'"{c}"' for c in clues)]),
-                profile,
-                mode="title_finder",
+
+    async def _identify_image(self, image, mime_type, query, profile):
+        warnings, text, vision = [], "", None
+        ocr_available = bool(shutil.which("tesseract"))
+        if not ocr_available and not self.models.vision_available:
+            return DiscoveryResult(
+                message="Image search is unavailable right now. I haven't analyzed this image.",
+                warnings=["No visual analysis was performed."],
+                route="image_unavailable",
             )
-            result.route = "image_candidates" if result.items else "image_unidentified"
-            result.message = (
-                "These are possible matches based on clues in your image, not a confirmed identification."
-                if result.items
-                else "I couldn't identify a matching story from this image."
+        analyzed = False
+        if ocr_available:
+            try:
+                async with self._ocr_slots:
+                    text = await extract_text(image)
+                analyzed = True
+            except Exception:
+                warnings.append("Local OCR was unavailable or could not read this image.")
+        if self.models.vision_available:
+            try:
+                vision = await self.models.vision(image, mime_type, query)
+                analyzed = True
+            except Exception:
+                warnings.append(
+                    "Configured vision provider unavailable; no visual identification was assumed."
+                )
+        if not analyzed:
+            return DiscoveryResult(
+                message="Image analysis is unavailable right now. I couldn't analyze this image; please try again.",
+                warnings=warnings,
+                route="image_unavailable",
             )
-            result.warnings = (
-                warnings
-                + result.warnings
-                + ["OCR/vision clues can be wrong; compare candidates with the original image."]
-            )
-            result.evidence = [
-                "Image clues came from actual OCR or configured vision analysis."
-            ] + result.evidence
-            return result
+        return await find_candidates(self, query[:1000], profile, text, vision, warnings)
 
     async def close(self):
         await self.search.close()

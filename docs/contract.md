@@ -47,6 +47,8 @@ DiscoveryResult: `message:string`, `items:Recommendation[]`, `warnings:string[]`
 
 AI implementation: grounded structured query parsing; meaningful LangGraph route/parallel retrieval/retry/verify/rank workflow, deterministic local fallback without paid keys, optional OpenAI compatible structured parsing/vision. Entity resolution conservatively merges exact source IDs or strong normalized aliases. Retrieval adapter can use Qdrant optionally; don't require costly models for core workflow. Backend persists thread/history and feedback, AI runs bounded graph. Providers data stay transient/cached, library stores minimal user-referenced snapshots with attribution and documented retention.
 
+Image identification keeps observed text, visual features, user context and guessed titles separate. Only user text contributes constraints; mentioning adult themes never changes content permissions. Bounded catalog/detail retrieval must support candidates beyond a guessed title merely existing. Identification uses evidence weights rather than reader-preference or popularity ranking. `image_candidates` means possible matches, not verified panel identity; `message` explains the outcome, and recognized partial-provider warnings remain visible without displaying raw diagnostics. No reverse-image service or full-catalog visual index is implied.
+
 ## Dependency coordination
 
 Lead owns `pyproject.toml` and lockfile. Send additions before installing. Initial: fastapi, uvicorn, sqlalchemy[asyncio], aiosqlite, asyncpg, pydantic-settings, httpx, mcp, langgraph, python-multipart, argon2-cffi, tenacity, qdrant-client, opentelemetry API/SDK/instrumentation, langfuse, Pillow. Test pytest/asyncio/respx/ruff. UI owns npm package manifest.

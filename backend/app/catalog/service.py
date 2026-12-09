@@ -69,7 +69,9 @@ class CatalogService:
         while len(self._cache) > 256:
             self._cache.popitem(last=False)
 
-    async def _mu_search(self, query, category, hidden_gems, limit, search_type, filters):
+    async def _mu_search(
+        self, query, category, hidden_gems, limit, search_type, filters, *, page_budget=2
+    ):
         genres = [["Yaoi"], ["Shounen Ai"]] if category == "bl" else [[]]
         branches, warnings = [], []
         has_more = False
@@ -77,7 +79,7 @@ class CatalogService:
             items = []
             page = 1
             # At most two pages per branch, including empty locally filtered pages.
-            for _ in range(2):
+            for _ in range(page_budget):
                 request = {
                     "search": query[:400],
                     "search_type": search_type,
@@ -118,6 +120,55 @@ class CatalogService:
         return CatalogResult(
             items=items, warnings=warnings, sources=["MangaUpdates"], has_more=has_more
         )
+
+    async def image_categories(self, phrase: str) -> list[str]:
+        """One canonical-category lookup; broad hits require caller validation."""
+        if not self.mu.config.configured:
+            return []
+        with operation("catalog.search", kind="tool"):
+            async with self._slots:
+                data = structured(
+                    await self.mu.call(
+                        "search_categories",
+                        {
+                            "request": {
+                                "search": phrase[:100],
+                                "per_page": 25,
+                                "page": 1,
+                                "order_by": "usage",
+                            }
+                        },
+                    )
+                )
+        if not isinstance(data.get("results"), list):
+            raise ProviderUnavailable("MangaUpdates returned an unsupported category schema.")
+        return list(
+            dict.fromkeys(
+                hit["record"]["category"]
+                for hit in data["results"][:100]
+                if isinstance(hit, dict)
+                and isinstance(hit.get("record"), dict)
+                and isinstance(hit["record"].get("category"), str)
+            )
+        )
+
+    async def image_search(self, query="", *, search_type="title", filters=None):
+        """Image leads get one provider page, without changing ordinary AI retrieval."""
+        if not self.mu.config.configured:
+            if search_type == "title" and query:
+                return await self.search(query=query, limit=24)
+            return CatalogResult(
+                warnings=["A catalog provider is unavailable; results may be incomplete."]
+            )
+        with operation("catalog.search", kind="tool"):
+            async with self._slots:
+                result = await self._mu_search(
+                    query, "all", False, 24, search_type, filters or {}, page_budget=1
+                )
+        result.items = deduplicate(result.items)
+        if any(t.content_rating == "unknown" for t in result.items):
+            result.warnings.append(UNKNOWN_WARNING)
+        return result
 
     async def _md_get(self, sid: str) -> Title | None:
         sid = str(UUID(sid))

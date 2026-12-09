@@ -4,19 +4,6 @@ import { useState, type Dispatch, type SetStateAction } from "react";
 import type { User, Title } from "./api";
 import { StoryGrid, type Recommendation } from "./StoryGrid";
 import { useRequests, useOperation, UserInputError } from "./requests";
-function discoveryNotice(warnings: unknown, hasItems: boolean): string | null {
-  const messages = Array.isArray(warnings) ? warnings : [];
-  if (
-    messages.includes("No visual analysis was performed.") ||
-    messages.includes("No image identification was made.")
-  )
-    return "We couldn’t identify this image. Try a clearer image or describe what you remember.";
-  if (
-    messages.includes("Local OCR was unavailable or could not read this image.")
-  )
-    return "We couldn’t read the text in this image. Try a clearer image or type any words you can see.";
-  return catalogNotice(messages, hasItems);
-}
 type Props = {
   user: User | null;
   setAuth: Dispatch<SetStateAction<boolean>>;
@@ -129,7 +116,7 @@ function DiscoverySession({
                     thread_id: thread,
                   });
                 setAvailabilityNotice(
-                  discoveryNotice(result.warnings, result.items.length > 0),
+                  catalogNotice(result.warnings, result.items.length > 0),
                 );
                 setMessages((m) => [
                   ...m,

@@ -1,0 +1,55 @@
+{
+  "scope": "One user-supplied panel regression; not an identification accuracy benchmark",
+  "image_sha256": "e9aeb5fbd829438f1902a77e8bfda6b467f10ef8365d6b5ad83a616f86aa2cc3",
+  "expected_title": "I Shouldn't Have Slept With You",
+  "query": "i believe this title is het romance about older women and younger ml with some smut",
+  "expected_title_sent_to_model": false,
+  "vision_model": "gpt-4.1-mini",
+  "content_controls": {
+    "allow_adult": true,
+    "allow_unknown": true
+  },
+  "before": {
+    "candidate_hit": false,
+    "expected_rank": null,
+    "latency_ms": 15050,
+    "vision_title_hypotheses": [
+      "Something About Us",
+      "A Business Proposal",
+      "Office Romance"
+    ],
+    "candidate_titles": [
+      "A Business Proposal",
+      "Something About Us",
+      "Something About You",
+      "There's Something About Sunyool",
+      "A Business Proposal (Novel)",
+      "Just Something I've Heard"
+    ],
+    "route": "image_candidates"
+  },
+  "after": {
+    "query": "i believe this title is het romance about olderv women and younger ml with some smut",
+    "candidate_hit": true,
+    "expected_rank": 1,
+    "latency_ms": 21990.2,
+    "candidate_titles": [
+      "I Shouldn't Have Slept"
+    ],
+    "route": "image_candidates",
+    "warnings": [
+      "Catalog retrieval is bounded; additional provider pages may exist.",
+      "MangaUpdates does not provide authoritative content ratings. Unclassified titles are unrated, not verified safe; their visibility follows your unknown-content setting. BL is independent of adult-content controls.",
+      "A candidate lacked catalog support for a requested genre and was omitted.",
+      "Some image candidates could not be checked against catalog details."
+    ]
+  },
+  "validation": "Final request exercised real FastAPI registration, saved content preferences and multipart image upload in an isolated temporary database, with real OpenAI vision and MangaUpdates MCP. No expected title or source ID was supplied to discovery.",
+  "limits": [
+    "One supplied panel, not a population accuracy benchmark.",
+    "Baseline used older women; final upload also exercised the original olderv women typo.",
+    "Catalog candidates are not confirmed visual identity.",
+    "Partial catalog detail failures occurred and remain reported.",
+    "No reverse-image search service or full-catalog visual index was used."
+  ]
+}
