@@ -1,9 +1,10 @@
+import { ImageUpload } from "./ImageUpload";
 import { Alert } from "./Alert";
 import { catalogNotice } from "./readerNotices";
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { User, Title } from "./api";
 import { StoryGrid, type Recommendation } from "./StoryGrid";
-import { useRequests, useOperation, UserInputError } from "./requests";
+import { useRequests, useOperation } from "./requests";
 type Props = {
   user: User | null;
   setAuth: Dispatch<SetStateAction<boolean>>;
@@ -44,12 +45,15 @@ export function DiscoveryPage(props: Props) {
 function DiscoverySession({
   user,
   setAuth,
-  caps,
   setSelected,
   mode,
 }: Props & { mode: string }) {
   const api = useRequests(),
     { run, busy, error, retry, clearError, canRetry } = useOperation();
+  const picker = useRef<HTMLButtonElement>(null);
+  const pending = useRef(false);
+  const [image, setImage] = useState<File | null>(null);
+  const [imageError, setImageError] = useState("");
   const [query, setQuery] = useState(""),
     [availabilityNotice, setAvailabilityNotice] = useState<string | null>(null),
     [thread, setThread] = useState<string>(),
@@ -66,47 +70,44 @@ function DiscoverySession({
               {m.text}
             </p>
           ))
-        ) : (
+        ) : mode !== "image" ? (
           <>
             <h2>
               {mode === "title_finder"
                 ? "Find a title you remember"
-                : mode === "image"
-                  ? "Identify a story from an image"
-                  : "What would you like to read?"}
+                : "What would you like to read?"}
             </h2>
             <p id="discovery-hint">
               {mode === "title_finder"
                 ? "Describe a scene, character, setting, or any words you remember. Partial clues are welcome."
-                : mode === "image"
-                  ? "Upload a cover or panel with readable text or visual clues. Add any context you remember; a match is not guaranteed."
-                  : "Tell us what matters: mood, setting, relationships, and what you’d rather avoid."}
+                : "Tell us what matters: mood, setting, relationships, and what you’d rather avoid."}
             </p>
           </>
-        )}
+        ) : null}
         {!user ? (
           <button className="primary" onClick={() => setAuth(true)}>
             Sign in to discover
           </button>
         ) : (
           <form
+            className={mode === "image" ? "image-discovery-form" : undefined}
             onChange={clearError}
             onSubmit={(e) => {
               e.preventDefault();
-              const form = e.currentTarget;
-              run(async () => {
+              if (pending.current || busy) return;
+              if (mode === "image" && !image) {
+                setImageError(
+                  (current) => current || "Add an image to find its title.",
+                );
+                picker.current?.focus();
+                return;
+              }
+              pending.current = true;
+              void run(async () => {
                 let result;
                 if (mode === "image") {
-                  const file = (
-                    form.elements.namedItem("image") as HTMLInputElement
-                  ).files?.[0];
-                  if (!file) throw new UserInputError("Choose an image first.");
-                  if (file.size > 5 * 1024 * 1024)
-                    throw new UserInputError(
-                      "Choose an image smaller than 5 MB.",
-                    );
                   const data = new FormData();
-                  data.append("image", file);
+                  data.append("image", image!);
                   data.append("query", query);
                   result = await api("/identify-image", "POST", data);
                 } else
@@ -127,59 +128,38 @@ function DiscoverySession({
                 setTitles(result.items.map((r: any) => r.title));
                 setRecommendations(result.items);
                 setQuery("");
+              }).finally(() => {
+                pending.current = false;
               });
             }}
           >
             {mode === "image" && (
-              <>
-                <div className="capabilities" aria-label="Image capabilities">
-                  <p>
-                    Reading text in images:{" "}
-                    {caps?.ocr === true
-                      ? "We can try reading visible text to find a title."
-                      : caps?.ocr === false
-                        ? "Not available right now."
-                        : "We’ll check availability when you submit."}
-                  </p>
-                  <p>
-                    Recognizing artwork:{" "}
-                    {caps?.vision === true
-                      ? "We can try using visual clues to find a title."
-                      : caps?.vision === false
-                        ? "Not available right now."
-                        : "We’ll check availability when you submit."}
-                  </p>
-                  <p>
-                    A clear image and any clues you remember can help, but a
-                    match is not guaranteed.
-                  </p>
-                </div>
-                <label>
-                  Image (maximum 5 MB)
-                  <input
-                    name="image"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    aria-describedby="image-formats"
-                    required
-                  />
-                  <small id="image-formats">
-                    PNG, JPEG or WebP, up to 5 MB.
-                  </small>
-                </label>
-              </>
+              <ImageUpload
+                file={image}
+                error={imageError}
+                busy={busy}
+                pickerRef={picker}
+                onChange={(file, message) => {
+                  if (pending.current || busy) return;
+                  clearError();
+                  setImage(file);
+                  setImageError(message);
+                }}
+              />
             )}
             <label>
-              Your story clues
+              {mode === "image" ? "Extra clues (optional)" : "Your story clues"}
               <textarea
                 required={mode !== "image"}
+                rows={mode === "image" ? 2 : undefined}
+                disabled={mode === "image" && busy}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={
                   mode === "title_finder"
                     ? "A scene, character name, or remembered phrase…"
                     : mode === "image"
-                      ? "Optional context about this image…"
+                      ? "A name or scene you remember…"
                       : "What are you looking for?"
                 }
               />
@@ -203,7 +183,7 @@ function DiscoverySession({
                 : mode === "title_finder"
                   ? "Find this title"
                   : mode === "image"
-                    ? "Identify image"
+                    ? "Find title"
                     : "Find my next chapter"}
             </button>
           </form>

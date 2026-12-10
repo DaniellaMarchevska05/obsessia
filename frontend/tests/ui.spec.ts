@@ -30,7 +30,9 @@ test("unknown content is an explicit choice independent of BL", async ({
   const request = page.waitForRequest((r) =>
     r.url().includes("allow_unknown=false"),
   );
-  await page.getByLabel("Include titles with unknown content ratings").uncheck();
+  await page
+    .getByLabel("Include titles with unknown content ratings")
+    .uncheck();
   expect((await request).url()).toContain("allow_adult=false");
   await page.getByRole("button", { name: "BL", exact: true }).click();
   await expect(page.getByLabel("Include adult content")).not.toBeChecked();
@@ -107,7 +109,7 @@ test("recommendations preserve grounded reasons and cautions", async ({
   );
 });
 
-test("OCR availability is independent of visual identification", async ({
+test("image upload remains available without exposing technical capability copy", async ({
   page,
 }) => {
   await page.route("**/api/auth/me", (r) =>
@@ -146,14 +148,10 @@ test("OCR availability is independent of visual identification", async ({
     .click();
   await page.getByRole("button", { name: "From an image" }).click();
   await expect(
-    page.getByText(
-      "Reading text in images: We can try reading visible text to find a title.",
-      { exact: false },
-    ),
+    page.getByRole("button", { name: "Add an image", exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByText("Recognizing artwork: Not available right now."),
-  ).toBeVisible();
+  await expect(page.getByLabel("Extra clues (optional)")).toBeVisible();
+  await expect(page.getByLabel("Image capabilities")).toHaveCount(0);
 });
 
 test("account sign out is accessible in the topbar and clears private access", async ({

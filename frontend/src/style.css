@@ -549,6 +549,76 @@ input[type="file"] {
 .conversation form > .primary {
   justify-self: start;
 }
+.conversation form.image-discovery-form {
+  margin-top: 0;
+  max-width: 640px;
+}
+.image-upload {
+  display: grid;
+  gap: var(--rhythm-related);
+}
+.image-upload input[type="file"] {
+  display: none;
+}
+.image-dropzone {
+  border: 1px dashed var(--border-input);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+.image-dropzone.is-dragging {
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+}
+.image-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rhythm-related);
+  width: 100%;
+  min-height: calc(3 * var(--space-16));
+  padding: var(--space-6);
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-md);
+}
+.image-picker > span {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+.image-picker > small {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+}
+.image-picker svg {
+  margin-bottom: var(--rhythm-related);
+  color: var(--text-muted);
+}
+.image-selection {
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--rhythm-related);
+}
+.image-preview {
+  height: calc(3 * var(--space-16));
+  display: flex;
+  justify-content: center;
+}
+.image-preview img {
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+.image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--rhythm-related);
+}
+.image-discovery-form textarea {
+  min-height: calc(2 * var(--control-height));
+}
 .discovery-results {
   display: grid;
   gap: var(--rhythm-component);
