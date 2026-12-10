@@ -35,7 +35,7 @@ function gate() {
   const promise = new Promise<void>((r) => (release = r));
   return { promise, release };
 }
-async function setup(page: Page) {
+async function setup(page: Page, beforeVisit?: () => Promise<void>) {
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const data =
@@ -66,6 +66,7 @@ async function setup(page: Page) {
                   : { items: [] };
     await route.fulfill({ json: data });
   });
+  await beforeVisit?.();
   await page.goto("/");
   await expect(page.locator(".account-name")).toHaveText("Reader A");
 }
@@ -409,24 +410,29 @@ test("failed reading mutation retries its original payload inside the active mod
 test("failed initial taste load retries that request and enables controls only after hydration", async ({
   page,
 }) => {
-  await setup(page);
   let reads = 0;
   const delayed = gate();
-  await page.route("**/api/taste", async (r) => {
-    reads++;
-    if (reads === 1)
-      return r.fulfill({
-        status: 503,
-        json: { detail: "Preferences unavailable" },
-      });
-    await delayed.promise;
-    await r.fulfill({ json: taste });
+  // Install the failure before any document can request its initial preferences.
+  await setup(page, async () => {
+    await page.route("**/api/taste", async (r) => {
+      reads++;
+      if (reads === 1)
+        return r.fulfill({
+          status: 503,
+          json: { detail: "Preferences unavailable" },
+        });
+      await delayed.promise;
+      await r.fulfill({ json: taste });
+    });
   });
-  await page.reload();
   await page
     .getByRole("button", { name: "Content controls", exact: true })
     .click();
   await expect(page.getByLabel("Include adult content")).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Retry preferences" }),
+  ).toBeVisible();
+  expect(reads).toBe(1);
   await page.getByRole("button", { name: "Retry preferences" }).click();
   await expect.poll(() => reads).toBe(2);
   await expect(page.getByLabel("Include adult content")).toBeDisabled();
