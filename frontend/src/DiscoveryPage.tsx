@@ -1,3 +1,4 @@
+import { discoveryModes, type DiscoveryMode } from "./navigation";
 import { ImageUpload } from "./ImageUpload";
 import { Alert } from "./Alert";
 import { catalogNotice } from "./readerNotices";
@@ -6,6 +7,8 @@ import type { User, Title } from "./api";
 import { StoryGrid, type Recommendation } from "./StoryGrid";
 import { useRequests, useOperation } from "./requests";
 type Props = {
+  mode: DiscoveryMode;
+  onModeChange: (mode: DiscoveryMode) => void;
   active: boolean;
   user: User | null;
   setAuth: Dispatch<SetStateAction<boolean>>;
@@ -13,18 +16,18 @@ type Props = {
   setSelected: Dispatch<SetStateAction<Title | null>>;
 };
 export function DiscoveryPage(props: Props) {
-  const [mode, setMode] = useState("conversation"),
-    [conversation, setConversation] = useState(0);
+  const { mode, onModeChange } = props;
+  const [conversation, setConversation] = useState(0);
   return (
     <>
       <div className="discovery-controls">
         <div className="tabs">
-          {["conversation", "title_finder", "image"].map((m) => (
+          {discoveryModes.map((m) => (
             <button
               aria-pressed={mode === m}
               key={m}
               onClick={() => {
-                setMode(m);
+                onModeChange(m);
               }}
             >
               {m === "conversation"

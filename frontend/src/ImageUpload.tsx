@@ -30,11 +30,18 @@ export function ImageUpload({
   useLayoutEffect(() => {
     if (focusPicker.current) {
       focusPicker.current = false;
-      zone.current
-        ?.querySelector<HTMLButtonElement>(
-          file ? ".image-actions button" : ".image-picker",
-        )
-        ?.focus();
+      const target = zone.current?.querySelector<HTMLButtonElement>(
+        file ? ".image-actions button" : ".image-picker",
+      );
+      // Restore focus lost to an unmounted picker, but never override a newer
+      // choice (for example Remove while a replacement is still validating).
+      const focused = document.activeElement;
+      if (
+        focused === document.body ||
+        focused === input.current ||
+        focused === target
+      )
+        target?.focus();
     }
   }, [file, error, checking]);
   const [dragging, setDragging] = useState(false);

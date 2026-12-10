@@ -144,7 +144,8 @@ test("shared feedback separates recovery actions across pages and dialogs", asyn
   ]) {
     await page.setViewportSize({ width, height });
     state.fail = "GET /api/catalog";
-    await page.reload();
+    // Each viewport starts at home; reload now intentionally preserves the last route.
+    await page.goto("/");
     await feedbackCapture(page, `${width}-shelf-error`);
     await page
       .getByRole("button", { name: "View all Shoujo essentials" })

@@ -35,7 +35,18 @@ test("unknown content is an explicit choice independent of BL", async ({
     .uncheck();
   expect((await request).url()).toContain("allow_adult=false");
   await page.getByRole("button", { name: "BL", exact: true }).click();
+  await expect(page.getByLabel("Include adult content")).toBeVisible();
   await expect(page.getByLabel("Include adult content")).not.toBeChecked();
+  const evidence = test
+    .info()
+    .outputPath("content-controls-after-category.png");
+  await page.screenshot({ path: evidence, fullPage: true });
+  await test
+    .info()
+    .attach("Content controls after category", {
+      path: evidence,
+      contentType: "image/png",
+    });
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

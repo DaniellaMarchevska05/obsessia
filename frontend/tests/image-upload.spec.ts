@@ -227,6 +227,14 @@ test("replacement and removal revoke previews and keep keyboard focus on the pic
     page.getByRole("button", { name: "Add an image", exact: true }),
   ).toBeFocused();
   await expect(page.locator(".image-preview img")).toHaveCount(0);
+  const evidence = test.info().outputPath("keyboard-remove-focused-picker.png");
+  await page.screenshot({ path: evidence, fullPage: true });
+  await test
+    .info()
+    .attach("Keyboard remove restores picker", {
+      path: evidence,
+      contentType: "image/png",
+    });
   await page.locator("input[type=file]").setInputFiles(await panel(page));
   await expect(page.locator(".image-preview img")).toBeVisible();
   await page.getByRole("button", { name: "Talk it through" }).click();
@@ -562,6 +570,19 @@ test("delayed MIME extraction cannot restore removed replaced or unmounted files
         .splice(0)
         .forEach((resolve: () => void) => resolve()),
     );
+  await start();
+  await expect(page.getByRole("status")).toHaveText("Checking image…");
+  const removeAfterValidation = page.getByRole("button", {
+    name: "Remove image",
+  });
+  await removeAfterValidation.focus();
+  await release();
+  await expect(page.locator(".image-preview img")).toBeVisible();
+  await expect(removeAfterValidation).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Add an image", exact: true }),
+  ).toBeFocused();
   await start();
   await expect(page.getByRole("status")).toHaveText("Checking image…");
   await page.getByRole("button", { name: "Remove image" }).click();
