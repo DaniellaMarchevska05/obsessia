@@ -45,7 +45,7 @@ async function capture(page: import("@playwright/test").Page, name: string) {
       .attach(`${name}-${width}`, { path, contentType: "image/png" });
   }
 }
-test("image help separates text and artwork abilities and chat drops diagnostics", async ({
+test("image picker stays concise and chat drops diagnostics", async ({
   page,
 }) => {
   await page.route("**/api/**", (r) => {
@@ -75,14 +75,10 @@ test("image help separates text and artwork abilities and chat drops diagnostics
   await page.goto("/");
   await page.getByRole("button", { name: "Find a story", exact: true }).click();
   await page.getByRole("button", { name: "From an image" }).click();
-  const capabilities = page.getByLabel("Image capabilities");
-  await expect(capabilities).toContainText(
-    "Reading text in images: We can try reading visible text to find a title.",
-  );
-  await expect(capabilities).toContainText(
-    "Recognizing artwork: Not available right now.",
-  );
-  await expect(capabilities).not.toContainText(/OCR|server|config/);
+  await expect(
+    page.getByRole("button", { name: "Add an image", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Image capabilities")).toHaveCount(0);
   await capture(page, "image-help");
   await page.getByRole("button", { name: "Talk it through" }).click();
   await page.getByLabel("Your story clues").fill("I remember a moonlit garden");
@@ -127,17 +123,15 @@ test("no image analysis is explained without diagnostics or a claimed match", as
   await page.goto("/");
   await page.getByRole("button", { name: "Find a story", exact: true }).click();
   await page.getByRole("button", { name: "From an image" }).click();
-  await expect(page.getByLabel("Image capabilities")).toContainText(
-    "Reading text in images: Not available right now.",
-  );
   await page.locator("input[type=file]").setInputFiles({
     name: "fixture.png",
     mimeType: "image/png",
-    buffer: Buffer.from("test fixture"),
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0LsAAAAASUVORK5CYII=",
+      "base64",
+    ),
   });
-  await page
-    .getByRole("button", { name: "Identify image", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Find title", exact: true }).click();
   await expect(page.getByRole("status")).toHaveCount(0);
   await expect(page.locator(".bubble.assistant")).toContainText(
     "Image search is unavailable right now. I haven’t analyzed this image.",
@@ -180,24 +174,16 @@ test("malformed discovery stays safe while local image validation stays useful",
   );
   await page.getByRole("button", { name: "From an image" }).click();
   const file = page.locator("input[type=file]");
-  // Bypass native required checking to exercise the explicit local guard.
-  await file.evaluate((element: HTMLInputElement) => {
-    element.required = false;
-  });
-  await page
-    .getByRole("button", { name: "Identify image", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Find title", exact: true }).click();
   await expect(page.getByRole("alert").locator(":scope > p")).toHaveText(
-    "Choose an image first.",
+    "Add an image to find its title.",
   );
   await file.setInputFiles({
     name: "large.png",
     mimeType: "image/png",
     buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
   });
-  await page
-    .getByRole("button", { name: "Identify image", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Find title", exact: true }).click();
   await expect(page.getByRole("alert").locator(":scope > p")).toHaveText(
     "Choose an image smaller than 5 MB.",
   );
@@ -268,11 +254,12 @@ test("image outcomes keep the result explanation without misleading warning noti
     await page.locator("input[type=file]").setInputFiles({
       name: "synthetic.png",
       mimeType: "image/png",
-      buffer: Buffer.from("synthetic image fixture"),
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0LsAAAAASUVORK5CYII=",
+        "base64",
+      ),
     });
-    await page
-      .getByRole("button", { name: "Identify image", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Find title", exact: true }).click();
     await expect(page.locator(".bubble.assistant")).toHaveText(
       "OBSESSIA" + message,
     );
@@ -286,9 +273,7 @@ test("image outcomes keep the result explanation without misleading warning noti
   result.warnings.push(
     "A retrieval branch was unavailable; other branches continued.",
   );
-  await page
-    .getByRole("button", { name: "Identify image", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Find title", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText(
     "Some stories could not be loaded. You can browse these or try again.",
   );
@@ -297,9 +282,7 @@ test("image outcomes keep the result explanation without misleading warning noti
     "Some image candidates could not be checked against catalog details.",
   ]) {
     result.warnings = [warning, "PRIVATE_IMAGE_DIAGNOSTIC"];
-    await page
-      .getByRole("button", { name: "Identify image", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Find title", exact: true }).click();
     await expect(page.getByRole("status")).toHaveText(
       "The search is incomplete. You can compare these possible matches or try again.",
     );
