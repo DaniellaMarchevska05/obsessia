@@ -1,3 +1,11 @@
+import {
+  useBrowserRoute,
+  readRoute,
+  pageNames as pages,
+  categories,
+  shelfIds,
+  type PageName,
+} from "./navigation";
 import { Alert } from "./Alert";
 import { CatalogPagination } from "./CatalogPagination";
 import { catalogNotice } from "./readerNotices";
@@ -30,17 +38,10 @@ import {
   type Collection,
 } from "./api";
 import "./style.css";
-const pages = [
-  "Explore",
-  "Find a story",
-  "My library",
-  "Collections",
-  "Your taste",
-  "Reading DNA",
-];
 function App() {
-  const [page, setPage] = useState("Explore"),
-    [user, setUser] = useState<any>(null),
+  const [route, setRoute] = useBrowserRoute();
+  const { page, mode, shelf, category, gems, search, view } = route;
+  const [user, setUser] = useState<any>(null),
     [authReady, setAuthReady] = useState(false),
     [bootstrapError, setBootstrapError] = useState(""),
     [bootstrapReload, setBootstrapReload] = useState(0),
@@ -57,11 +58,7 @@ function App() {
       has_more?: boolean;
       next_cursor?: string | null;
     }>({ items: [] }),
-    [shelf, setShelf] = useState(""),
-    [category, setCategory] = useState("all"),
-    [gems, setGems] = useState(false),
-    [query, setQuery] = useState(""),
-    [search, setSearch] = useState(""),
+    [query, setQuery] = useState(search),
     [taste, setTaste] = useState<Taste>(defaultTaste),
     [controls, setControls] = useState(false),
     [tasteReady, setTasteReady] = useState(false),
@@ -73,8 +70,6 @@ function App() {
     [collections, setCollections] = useState<Collection[]>([]),
     [dna, setDna] = useState<any>(null),
     [recommendations, setRecommendations] = useState<Recommendation[]>([]),
-    [view, setView] = useState("browse"),
-    [expanded, setExpanded] = useState(false),
     [legal, setLegal] = useState<string | null>(null),
     [caps, setCaps] = useState<any>(null),
     [reload, setReload] = useState(0);
@@ -88,6 +83,13 @@ function App() {
     setNotice("");
     await operate(fn);
   };
+  useEffect(() => {
+    setQuery(route.search);
+    setSelected(null);
+    setControls(false);
+    setError("");
+    setNotice("");
+  }, [route]);
   const owner = user?.id || "anonymous";
   const hydrated =
     authReady && !user?.needs_username && tasteReady && tasteOwner === owner;
@@ -97,7 +99,6 @@ function App() {
     category === "all" &&
     !gems &&
     !search &&
-    !expanded &&
     !shelf;
   const shelfName = editorialShelves.find((s) => s.id === shelf)?.name;
   const catalogKey = JSON.stringify([
@@ -260,13 +261,9 @@ function App() {
     setSelected(null);
     setAuth(false);
     setRegister(false);
-    setQuery("");
-    setShelf("");
-    setSearch("");
+    setQuery(readRoute().search);
     setCatalogMessage(null);
-    setView("browse");
     setControls(false);
-    setPage("Explore");
   };
   useEffect(() => {
     const expire = () => {
@@ -315,7 +312,7 @@ function App() {
       });
   };
   const navigate = (p: string) => {
-    setPage(p);
+    if (pages.includes(p as PageName)) setRoute({ page: p as PageName });
     setError("");
     setNotice("");
     setSelected(null);
@@ -348,13 +345,17 @@ function App() {
         <a
           className="brand"
           href="#"
-          onClick={() => {
-            navigate("Explore");
-            setCategory("all");
-            setGems(false);
-            setShelf("");
-            setSearch("");
-            setExpanded(false);
+          onClick={(event) => {
+            event.preventDefault();
+            setRoute({
+              page: "Explore",
+              category: "all",
+              gems: false,
+              shelf: "",
+              search: "",
+              view: "browse",
+            });
+            setSelected(null);
           }}
         >
           obsessia
@@ -404,9 +405,7 @@ function App() {
               <button
                 aria-pressed={view === "browse"}
                 onClick={() => {
-                  setView("browse");
-                  setShelf("");
-                  setExpanded(false);
+                  setRoute({ view: "browse", shelf: "" });
                 }}
               >
                 Browse
@@ -414,8 +413,7 @@ function App() {
               <button
                 aria-pressed={view === "for-you"}
                 onClick={() => {
-                  setView("for-you");
-                  setShelf("");
+                  setRoute({ view: "for-you", shelf: "" });
                 }}
               >
                 For you
@@ -480,8 +478,13 @@ function App() {
                   <button
                     className="back-to-browse"
                     onClick={() => {
-                      setShelf("");
-                      setExpanded(false);
+                      setRoute({
+                        shelf: "",
+                        category: "all",
+                        gems: false,
+                        search: "",
+                        view: "browse",
+                      });
                     }}
                   >
                     Back to browse
@@ -492,12 +495,13 @@ function App() {
                     className="search"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      setView("browse");
-                      setShelf("");
-                      const submitted = query.trim();
+                      const submitted = query.trim().slice(0, 200);
                       setQuery(submitted);
-                      setSearch(submitted);
-                      setExpanded(false);
+                      setRoute({
+                        view: "browse",
+                        shelf: "",
+                        search: submitted,
+                      });
                     }}
                   >
                     <input
@@ -518,13 +522,12 @@ function App() {
                 )}
                 <div className="toolbar">
                   <div className="tabs">
-                    {["all", "bl", "manga", "manhwa", "manhua"].map((c) => (
+                    {categories.map((c) => (
                       <button
                         key={c}
                         aria-pressed={category === c}
                         onClick={() => {
-                          setShelf("");
-                          setCategory(c);
+                          setRoute({ shelf: "", category: c });
                         }}
                       >
                         {c === "all"
@@ -538,8 +541,7 @@ function App() {
                   <button
                     aria-pressed={gems}
                     onClick={() => {
-                      setShelf("");
-                      setGems(!gems);
+                      setRoute({ shelf: "", gems: !gems });
                     }}
                   >
                     Hidden gems
@@ -660,8 +662,7 @@ function App() {
                                 <button
                                   onClick={() => {
                                     setQuery("");
-                                    setSearch("");
-                                    setExpanded(false);
+                                    setRoute({ search: "" });
                                   }}
                                 >
                                   Clear search
@@ -728,8 +729,15 @@ function App() {
                     onSelect={setSelected}
                     onControls={() => setControls(true)}
                     onView={(id) => {
-                      setShelf(id);
-                      setExpanded(true);
+                      const nextShelf = shelfIds.find((value) => value === id);
+                      if (nextShelf)
+                        setRoute({
+                          shelf: nextShelf,
+                          view: "browse",
+                          category: "all",
+                          gems: false,
+                          search: "",
+                        });
                     }}
                   />
                 )}
@@ -738,6 +746,8 @@ function App() {
             <div hidden={page !== "Find a story"}>
               <DiscoveryPage
                 active={page === "Find a story"}
+                mode={mode}
+                onModeChange={(mode) => setRoute({ mode })}
                 key={user?.id || "anonymous"}
                 user={user}
                 setAuth={setAuth}

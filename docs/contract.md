@@ -2,6 +2,12 @@
 
 React/TypeScript Vite frontend in `frontend/`; FastAPI in `backend/app/`; Python 3.12, uv. PostgreSQL via async SQLAlchemy with SQLite fallback for zero-service local development. The normal app uses the real local MangaUpdates MCP provider; provider outages render honest empty/error states. No fictional seeded catalog.
 
+## Browser navigation
+
+Public navigation is URL-backed at `/` using query parameters. For example, `/?page=discover&mode=image` opens image discovery, `/?page=library` opens the library, and `/?shelf=historical-romance` opens that catalog shelf. Page values are `explore` (default), `discover`, `library`, `collections`, `taste`, and `dna`; discovery modes are `conversation` (default), `title_finder`, and `image`. Validated `shelf`, `category`, `view`, `gems=1`, and committed catalog search `q` also survive reload and browser Back/Forward. Search text is trimmed and capped at 200 characters. Draft typing does not create history entries.
+
+The URL is read before initial rendering. Invalid values fall back to defaults; unknown query parameters are removed through history replacement, while hash anchors remain usable. Navigation pushes a history entry only when the URL changes; popstate restores the route without pushing. Authentication gates and saved content permissions remain authoritative. Signing in preserves the requested route while resetting private account state. Discovery messages, uploaded files, unsaved clues, credentials, and content permissions are not serialized into the route. Non-root paths retain the existing not-found behavior.
+
 ## HTTP API (prefix `/api`)
 
 Cookie authentication (HttpOnly, SameSite=Lax), passwords hashed with scrypt or Argon2. Frontend fetch uses credentials include. Registration opens a real account without an email sender. CORS only configured origins, credentialed requests. JSON errors have `detail`.
