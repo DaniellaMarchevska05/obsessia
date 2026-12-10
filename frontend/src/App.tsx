@@ -737,6 +737,7 @@ function App() {
             )}
             <div hidden={page !== "Find a story"}>
               <DiscoveryPage
+                active={page === "Find a story"}
                 key={user?.id || "anonymous"}
                 user={user}
                 setAuth={setAuth}
