@@ -86,10 +86,12 @@ function App() {
   useEffect(() => {
     setQuery(route.search);
     setSelected(null);
-    setControls(false);
-    setError("");
-    setNotice("");
   }, [route]);
+  useEffect(() => {
+    // Filters and history within Explore must not dismiss its content controls.
+    setControls(false);
+    setNotice("");
+  }, [page]);
   const owner = user?.id || "anonymous";
   const hydrated =
     authReady && !user?.needs_username && tasteReady && tasteOwner === owner;
