@@ -55,8 +55,12 @@ async function setup(page: Page) {
     .click();
   return state;
 }
-async function panel(page: Page, name = "synthetic-panel.png") {
-  const base64 = await page.evaluate(() => {
+async function panel(
+  page: Page,
+  name = "synthetic-panel.png",
+  mimeType = "image/png",
+) {
+  const base64 = await page.evaluate((mimeType) => {
     const canvas = document.createElement("canvas");
     canvas.width = 240;
     canvas.height = 320;
@@ -74,9 +78,9 @@ async function panel(page: Page, name = "synthetic-panel.png") {
     context.fillStyle = "#202733";
     context.font = "16px sans-serif";
     context.fillText("TEST PANEL", 65, 275);
-    return canvas.toDataURL("image/png").split(",")[1];
-  });
-  return { name, mimeType: "image/png", buffer: Buffer.from(base64, "base64") };
+    return canvas.toDataURL(mimeType).split(",")[1];
+  }, mimeType);
+  return { name, mimeType, buffer: Buffer.from(base64, "base64") };
 }
 async function drop(
   page: Page,
@@ -288,4 +292,309 @@ test("fixture upload states stay compact at desktop tablet and mobile sizes", as
       page.getByRole("button", { name: "Find title", exact: true }),
     ).toBeEnabled();
   }
+});
+
+test("real browser keyboard clipboard accepts a screenshot from body and clues without changing text paste", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const file = await panel(page);
+  const writeImage = () =>
+    page.evaluate(
+      async (bytes) => {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "image/png": new Blob([new Uint8Array(bytes)], {
+              type: "image/png",
+            }),
+          }),
+        ]);
+      },
+      [...file.buffer],
+    );
+  await writeImage();
+  await page
+    .getByRole("heading", { name: "Find a story", exact: true })
+    .click();
+  await page.keyboard.press("ControlOrMeta+V");
+  await expect(
+    page.getByRole("img", { name: "Selected image preview" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Remove image" }).click();
+  const clues = page.getByLabel("Extra clues (optional)");
+  await clues.fill("Remembered scene: ");
+  await writeImage();
+  await clues.focus();
+  await page.keyboard.press("ControlOrMeta+V");
+  await expect(
+    page.getByRole("img", { name: "Selected image preview" }),
+  ).toBeVisible();
+  await expect(clues).toBeFocused();
+  await expect(clues).toHaveValue("Remembered scene: ");
+  await page.evaluate(() => navigator.clipboard.writeText("a train at dusk"));
+  await page.keyboard.press("ControlOrMeta+V");
+  await expect(clues).toHaveValue("Remembered scene: a train at dusk");
+  for (const [width, height] of [
+    [1440, 1000],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const path = test.info().outputPath(`fixture-real-clipboard-${width}.png`);
+    await page.screenshot({ path, fullPage: true });
+    await test
+      .info()
+      .attach(`Fixture clipboard ${width}`, { path, contentType: "image/png" });
+  }
+  await page.getByRole("button", { name: "Remove image" }).click();
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Explore", exact: true })
+    .click();
+  await writeImage();
+  await page
+    .getByRole("heading", { name: "Discover manga", exact: true })
+    .click();
+  await page.keyboard.press("ControlOrMeta+V");
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Find a story", exact: true })
+    .click();
+  await expect(page.locator(".image-preview img")).toHaveCount(0);
+});
+
+test("items-only clipboard and empty MIME drops use real bytes, while URL drops never fetch", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  const file = await panel(page, "no-extension");
+  for (const eventType of ["paste", "drop"]) {
+    const prevented = await page.evaluate(
+      ({ bytes, eventType }) => {
+        const transfer = new DataTransfer();
+        transfer.items.add(
+          new File([new Uint8Array(bytes)], "no-extension", { type: "" }),
+        );
+        Object.defineProperty(transfer, "files", { value: [] }); // Browser items-only fallback.
+        const event =
+          eventType === "paste"
+            ? new ClipboardEvent("paste", {
+                bubbles: true,
+                cancelable: true,
+                clipboardData: transfer,
+              })
+            : new DragEvent("drop", {
+                bubbles: true,
+                cancelable: true,
+                dataTransfer: transfer,
+              });
+        document.body.dispatchEvent(event);
+        return event.defaultPrevented;
+      },
+      { bytes: [...file.buffer], eventType },
+    );
+    expect(prevented).toBe(true);
+    await expect(page.locator(".image-preview img")).toBeVisible();
+    await page.getByRole("button", { name: "Find title", exact: true }).click();
+    await expect
+      .poll(() => state.writes.length)
+      .toBe(eventType === "paste" ? 1 : 2);
+    expect(state.writes.at(-1)!.toString()).toContain(
+      "Content-Type: image/png",
+    );
+    expect(state.writes.at(-1)!.includes(file.buffer)).toBe(true);
+    await expect(
+      page.getByRole("button", { name: "Find title", exact: true }),
+    ).toBeEnabled();
+  }
+  for (const mimeType of ["image/jpeg", "image/webp"]) {
+    const encoded = await panel(page, "clipboard-without-extension", mimeType);
+    await drop(page, { ...encoded, mimeType: "" });
+    await expect
+      .poll(() =>
+        page
+          .locator(".image-preview img")
+          .evaluate((image: HTMLImageElement) => image.naturalWidth),
+      )
+      .toBe(240);
+  }
+  const selectedSource = await page
+    .locator(".image-preview img")
+    .getAttribute("src");
+  const textDrop = await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData(
+      "text/html",
+      '<a href="https://example.test">A remembered scene</a>',
+    );
+    data.setData("text/uri-list", "https://example.test");
+    const event = new DragEvent("drop", {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer: data,
+    });
+    document.querySelector("textarea")!.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(textDrop).toBe(false);
+  await expect(page.locator(".image-preview img")).toHaveAttribute(
+    "src",
+    selectedSource!,
+  );
+  let remoteRequests = 0;
+  await page.route("https://remote-image.example/**", (route) => {
+    remoteRequests++;
+    return route.abort();
+  });
+  const result = await page.evaluate(() => {
+    const transfer = new DataTransfer();
+    transfer.setData("text/uri-list", "https://remote-image.example/panel.png");
+    transfer.setData(
+      "text/html",
+      '<img src="https://remote-image.example/panel.png">',
+    );
+    const event = new DragEvent("drop", {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer: transfer,
+    });
+    document.querySelector(".image-dropzone")!.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(result).toBe(true);
+  await expect(page.getByRole("alert")).toHaveText(
+    "Copy the image itself or choose a saved file.",
+  );
+  await expect(page.locator(".image-preview img")).toHaveCount(0);
+  expect(remoteRequests).toBe(0);
+  await drop(page, {
+    name: "fake.png",
+    mimeType: "",
+    buffer: Buffer.from("not image bytes"),
+  });
+  await expect(page.getByRole("alert")).toHaveText(
+    "Choose a PNG, JPEG or WebP image.",
+  );
+  expect(state.writes).toHaveLength(2);
+});
+
+test("oversized paste is rejected before reads and image handlers ignore dialogs other forms and other modes", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.evaluate(() => {
+    const original = Blob.prototype.slice;
+    Blob.prototype.slice = function (...args) {
+      if (this.size > 5 * 1024 * 1024)
+        throw Error("Oversized file must not be read");
+      return original.apply(this, args);
+    };
+    const transfer = new DataTransfer();
+    transfer.items.add(
+      new File([new Uint8Array(5 * 1024 * 1024 + 1)], "large", { type: "" }),
+    );
+    document.body.dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: transfer,
+      }),
+    );
+  });
+  await expect(page.getByRole("alert")).toHaveText(
+    "Choose an image smaller than 5 MB.",
+  );
+  const file = await panel(page);
+  const paste = (target: string) =>
+    page.evaluate(
+      ({ bytes, target }) => {
+        const transfer = new DataTransfer();
+        transfer.items.add(
+          new File([new Uint8Array(bytes)], "panel.png", { type: "image/png" }),
+        );
+        const event = new ClipboardEvent("paste", {
+          bubbles: true,
+          cancelable: true,
+          clipboardData: transfer,
+        });
+        document.querySelector(target)!.dispatchEvent(event);
+        return event.defaultPrevented;
+      },
+      { bytes: [...file.buffer], target },
+    );
+  await page.getByRole("button", { name: "Privacy", exact: true }).click();
+  expect(await paste("dialog")).toBe(false);
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    const form = document.createElement("form");
+    form.id = "unrelated-fixture-form";
+    document.body.append(form);
+  });
+  expect(await paste("#unrelated-fixture-form")).toBe(false);
+  await page.getByRole("button", { name: "Talk it through" }).click();
+  expect(await paste("textarea")).toBe(false);
+  await page
+    .getByRole("button", { name: "From an image", exact: true })
+    .click();
+  await expect(page.locator(".image-preview img")).toHaveCount(0);
+});
+
+test("delayed MIME extraction cannot restore removed replaced or unmounted files", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.evaluate(() => {
+    const original = Blob.prototype.arrayBuffer;
+    (window as any).releaseImageReads = [];
+    Blob.prototype.arrayBuffer = async function () {
+      if (this.size === 12)
+        await new Promise<void>((resolve) =>
+          (window as any).releaseImageReads.push(resolve),
+        );
+      return original.call(this);
+    };
+  });
+  const file = await panel(page);
+  const start = () => drop(page, { ...file, mimeType: "" });
+  const release = () =>
+    page.evaluate(() =>
+      (window as any).releaseImageReads
+        .splice(0)
+        .forEach((resolve: () => void) => resolve()),
+    );
+  await start();
+  await expect(page.getByRole("status")).toHaveText("Checking image…");
+  await page.getByRole("button", { name: "Remove image" }).click();
+  await release();
+  await expect(
+    page.getByRole("button", { name: "Add an image", exact: true }),
+  ).toBeFocused();
+  await expect(page.locator(".image-preview img")).toHaveCount(0);
+  await start();
+  await page.locator("input[type=file]").setInputFiles(file);
+  await expect(page.locator(".image-preview img")).toBeVisible();
+  const source = await page.locator(".image-preview img").getAttribute("src");
+  await release();
+  await expect(page.locator(".image-preview img")).toHaveAttribute(
+    "src",
+    source!,
+  );
+  await start();
+  await page.getByRole("button", { name: "Talk it through" }).click();
+  await release();
+  await page
+    .getByRole("button", { name: "From an image", exact: true })
+    .click();
+  await expect(page.locator(".image-preview img")).toHaveCount(0);
+  await start();
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Explore", exact: true })
+    .click();
+  await release();
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Find a story", exact: true })
+    .click();
+  await expect(page.locator(".image-preview img")).toHaveCount(0);
 });

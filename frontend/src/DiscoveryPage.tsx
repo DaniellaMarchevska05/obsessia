@@ -6,6 +6,7 @@ import type { User, Title } from "./api";
 import { StoryGrid, type Recommendation } from "./StoryGrid";
 import { useRequests, useOperation } from "./requests";
 type Props = {
+  active: boolean;
   user: User | null;
   setAuth: Dispatch<SetStateAction<boolean>>;
   caps: any;
@@ -43,6 +44,7 @@ export function DiscoveryPage(props: Props) {
   );
 }
 function DiscoverySession({
+  active,
   user,
   setAuth,
   setSelected,
@@ -54,6 +56,7 @@ function DiscoverySession({
   const pending = useRef(false);
   const [image, setImage] = useState<File | null>(null);
   const [imageError, setImageError] = useState("");
+  const [imagePreparing, setImagePreparing] = useState(false);
   const [query, setQuery] = useState(""),
     [availabilityNotice, setAvailabilityNotice] = useState<string | null>(null),
     [thread, setThread] = useState<string>(),
@@ -94,7 +97,7 @@ function DiscoverySession({
             onChange={clearError}
             onSubmit={(e) => {
               e.preventDefault();
-              if (pending.current || busy) return;
+              if (pending.current || busy || imagePreparing) return;
               if (mode === "image" && !image) {
                 setImageError(
                   (current) => current || "Add an image to find its title.",
@@ -135,10 +138,12 @@ function DiscoverySession({
           >
             {mode === "image" && (
               <ImageUpload
+                active={active}
                 file={image}
                 error={imageError}
                 busy={busy}
                 pickerRef={picker}
+                onPreparingChange={setImagePreparing}
                 onChange={(file, message) => {
                   if (pending.current || busy) return;
                   clearError();
@@ -177,7 +182,7 @@ function DiscoverySession({
                 {error}
               </Alert>
             )}
-            <button disabled={busy} className="primary">
+            <button disabled={busy || imagePreparing} className="primary">
               {busy
                 ? "Searching…"
                 : mode === "title_finder"
