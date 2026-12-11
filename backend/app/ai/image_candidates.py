@@ -131,19 +131,31 @@ def rejected_context(title: Title, query: str, plan) -> bool:
     return key(title.kind) in {"novel", "light novel"}
 
 
-def blocking_controls(title: Title, profile) -> set[str]:
+def blocking_controls(title: Title, profile, query_exclusions: list[str]) -> set[str]:
     """Classify a supported candidate's denial without returning its metadata."""
     reasons = set()
     if title.content_rating in {"erotica", "explicit"} and not profile.allow_adult:
-        reasons.add("Allow adult content (off)")
+        reasons.add("Your taste: Allow adult content (off)")
     if title.content_rating == "unknown" and not profile.allow_unknown:
-        reasons.add("Allow unknown content ratings (off)")
+        reasons.add("Your taste: Allow unknown content ratings (off)")
     # This copy only isolates the diagnostic cause; output still uses the original
     # effective policy. Reuse the exact existing dislike/dealbreaker semantics.
     if not permitted(
         title, profile.model_copy(update={"allow_adult": True, "allow_unknown": True})
     ):
-        reasons.add("excluded themes or dealbreakers")
+        reasons.add("Your taste: excluded themes or dealbreakers")
+    if not permitted(
+        title,
+        profile.model_copy(
+            update={
+                "allow_adult": True,
+                "allow_unknown": True,
+                "disliked_tropes": query_exclusions,
+                "dealbreakers": [],
+            }
+        ),
+    ):
+        reasons.add("themes excluded in your current request")
     return reasons
 
 
@@ -356,7 +368,7 @@ async def find_candidates(engine, query, profile, ocr, vision, warnings):
         if not supported:
             return None
         if not permitted(conservative, effective):
-            blocked_controls.update(blocking_controls(conservative, effective))
+            blocked_controls.update(blocking_controls(conservative, profile, plan.excluded_tropes))
             return None
         return conservative, direct, matched, visible
 
@@ -410,7 +422,7 @@ async def find_candidates(engine, query, profile, ocr, vision, warnings):
         warnings.append("A catalog provider is unavailable; results may be incomplete.")
     if blocked_controls:
         warnings.append(
-            "Supported possible matches were hidden by settings in Your taste: "
+            "Supported possible matches were hidden by: "
             + "; ".join(sorted(blocked_controls))
             + ". No controls were changed."
         )
@@ -421,7 +433,7 @@ async def find_candidates(engine, query, profile, ocr, vision, warnings):
         )
     elif blocked_controls:
         message = (
-            "I found possible matches supported by your clues, but they are hidden by settings in Your taste: "
+            "I found possible matches supported by your clues, but they are hidden by: "
             + "; ".join(sorted(blocked_controls))
             + ". This is not a confirmed image identification."
         )

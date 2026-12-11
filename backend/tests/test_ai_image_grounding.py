@@ -529,3 +529,38 @@ async def test_image_only_explains_missing_clues_without_querying_restricted_noi
     assert not result.items and not catalog.calls and not catalog.gets and not catalog.lookups
     assert "image alone" in result.message and "story details" in result.message
     assert "settings" not in result.message
+
+
+async def test_query_only_exclusion_is_not_attributed_to_saved_taste(make_engine):
+    profile = TasteProfile()
+    before = profile.model_dump()
+    target = story(87654, title="HIDDEN_REQUEST_TITLE", tropes=[AGE, "Cheating"])
+    result = await make_engine(Catalog([target])).identify_image(
+        png(), "image/png", QUERY + "; no cheating", profile
+    )
+    assert not result.items and not result.evidence
+    assert "themes excluded in your current request" in result.message
+    assert any("themes excluded in your current request" in w for w in result.warnings)
+    assert "Your taste" not in result.message and "Your taste" not in str(result.warnings)
+    assert "not a confirmed" in result.message
+    assert profile.model_dump() == before
+    assert profile.disliked_tropes == [] and profile.dealbreakers == []
+    assert (
+        target.id not in result.model_dump_json() and target.title not in result.model_dump_json()
+    )
+
+
+async def test_saved_and_query_exclusion_causes_keep_separate_provenance(make_engine):
+    profile = TasteProfile(dealbreakers=["Violence"])
+    before = profile.model_dump()
+    target = story(1, tropes=[AGE, "Cheating", "Violence"], content_rating="explicit")
+    result = await make_engine(Catalog([target])).identify_image(
+        png(), "image/png", QUERY + "; no cheating", profile
+    )
+    for label in (
+        "Your taste: excluded themes or dealbreakers",
+        "Your taste: Allow adult content (off)",
+        "themes excluded in your current request",
+    ):
+        assert label in result.message and any(label in w for w in result.warnings)
+    assert profile.model_dump() == before and not result.items
