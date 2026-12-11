@@ -131,6 +131,34 @@ def rejected_context(title: Title, query: str, plan) -> bool:
     return key(title.kind) in {"novel", "light novel"}
 
 
+def blocking_controls(title: Title, profile, query_exclusions: list[str]) -> set[str]:
+    """Classify a supported candidate's denial without returning its metadata."""
+    reasons = set()
+    if title.content_rating in {"erotica", "explicit"} and not profile.allow_adult:
+        reasons.add("Your taste: Allow adult content (off)")
+    if title.content_rating == "unknown" and not profile.allow_unknown:
+        reasons.add("Your taste: Allow unknown content ratings (off)")
+    # This copy only isolates the diagnostic cause; output still uses the original
+    # effective policy. Reuse the exact existing dislike/dealbreaker semantics.
+    if not permitted(
+        title, profile.model_copy(update={"allow_adult": True, "allow_unknown": True})
+    ):
+        reasons.add("Your taste: excluded themes or dealbreakers")
+    if not permitted(
+        title,
+        profile.model_copy(
+            update={
+                "allow_adult": True,
+                "allow_unknown": True,
+                "disliked_tropes": query_exclusions,
+                "dealbreakers": [],
+            }
+        ),
+    ):
+        reasons.add("themes excluded in your current request")
+    return reasons
+
+
 async def find_candidates(engine, query, profile, ocr, vision, warnings):
     plan = parse_query(query, profile, "title_finder", [])
     effective = apply_query(profile, plan)  # Only user text reaches constraint parsing.
@@ -167,6 +195,13 @@ async def find_candidates(engine, query, profile, ocr, vision, warnings):
             message="I couldn't find a clear title clue in this image. Add a title fragment or a distinctive story detail.",
             route="image_unidentified",
             warnings=warnings + ["No image identification was made."],
+        )
+    if not observed and not context:
+        return DiscoveryResult(
+            message="I couldn't support a match from the image alone. Add a readable title or distinctive story details, such as the characters or setting.",
+            route="image_unidentified",
+            warnings=warnings
+            + ["No readable title or usable story context; no image identification was made."],
         )
 
     async def resolve(fact):
@@ -236,7 +271,7 @@ async def find_candidates(engine, query, profile, ocr, vision, warnings):
     if failures:
         warnings.append("Some image catalog searches were unavailable; results may be incomplete.")
     merged = deduplicate(pool)
-    excluded = False
+    blocked_controls: set[str] = set()
 
     def evidence(title):
         provenance = origins.get(title.id, [])
@@ -253,16 +288,8 @@ async def find_candidates(engine, query, profile, ocr, vision, warnings):
 
     candidates = []
     for title in merged:
-        # A summary's missing rating is not a permanent denial before detail hydration.
-        # All known restricted evidence and non-rating exclusions still apply here.
-        provisional_policy = (
-            title.model_copy(update={"content_rating": "safe"})
-            if title.content_rating == "unknown"
-            else title
-        )
-        if not permitted(provisional_policy, effective):
-            excluded = True
-            continue
+        # Restriction alone establishes neither relevance nor a blocked match.
+        # Hydrate within the same budget, then check support before classifying denial.
         if rejected_context(title, query, plan):
             continue
         supported, direct, matched, visible = evidence(title)
@@ -273,31 +300,50 @@ async def find_candidates(engine, query, profile, ocr, vision, warnings):
         if supported or provisional:
             candidates.append((title, direct, matched, visible, supported))
     candidates.sort(key=lambda c: (-int(c[1]), -int(c[4]), -len(c[3]), -len(c[2])))
-    # Give separate leads a chance at hydration; one fuzzy 25-hit hypothesis must
-    # not consume every detail slot before the third hypothesis/context branch.
-    selected = [c for c in candidates if c[4]][:8]
-    selected_ids = {c[0].id for c in selected}
-    while len(selected) < 8:
-        previous = len(selected)
-        for term, _, _, origin in jobs:
-            candidate = next(
-                (
-                    c
-                    for c in candidates
-                    if c[0].id not in selected_ids and (origin, term) in origins.get(c[0].id, [])
-                ),
-                None,
-            )
-            if candidate:
-                selected.append(candidate)
-                selected_ids.add(candidate[0].id)
-            if len(selected) == 8:
+
+    def select(group, limit):
+        # Round-robin provisional leads so one fuzzy hypothesis cannot use every slot.
+        selected = [c for c in group if c[4]][:limit]
+        ids = {c[0].id for c in selected}
+        while len(selected) < limit:
+            previous = len(selected)
+            for term, _, _, origin in jobs:
+                candidate = next(
+                    (
+                        c
+                        for c in group
+                        if c[0].id not in ids and (origin, term) in origins.get(c[0].id, [])
+                    ),
+                    None,
+                )
+                if candidate:
+                    selected.append(candidate)
+                    ids.add(candidate[0].id)
+                if len(selected) == limit:
+                    break
+            if len(selected) == previous:
                 break
-        if len(selected) == previous:
-            break
+        return selected
+
+    eligible, restricted = [], []
+    for candidate in candidates:
+        title = candidate[0]
+        # Unknown summaries can become authoritative safe details. This is a
+        # scheduling hint only; no snapshot or final policy is changed here.
+        probe = (
+            title.model_copy(update={"content_rating": "safe"})
+            if title.content_rating == "unknown"
+            else title
+        )
+        (eligible if permitted(probe, effective) else restricted).append(candidate)
+    # Most of the unchanged eight-detail budget goes to potentially permitted
+    # leads; reserve two checks to distinguish supported blocked matches honestly.
+    selected = select(eligible, 6 if restricted else 8)
+    selected += select(restricted, 8 - len(selected))
+    ids = {c[0].id for c in selected}
+    selected += select([c for c in eligible if c[0].id not in ids], 8 - len(selected))
 
     async def verify(candidate):
-        nonlocal excluded
         title = candidate[0]
         async with engine._slots:
             async with asyncio.timeout(25):
@@ -311,9 +357,6 @@ async def find_candidates(engine, query, profile, ocr, vision, warnings):
             else title
         )
         conservative = deduplicate([fresh, snapshot])[0]
-        if not permitted(conservative, effective):
-            excluded = True
-            return None
         if rejected_context(fresh, query, plan):
             return None
         if any(key(g) not in {key(tag) for tag in fresh.genres} for g in requested_genres):
@@ -323,6 +366,9 @@ async def find_candidates(engine, query, profile, ocr, vision, warnings):
             return None
         supported, direct, matched, visible = evidence(fresh)
         if not supported:
+            return None
+        if not permitted(conservative, effective):
+            blocked_controls.update(blocking_controls(conservative, profile, plan.excluded_tropes))
             return None
         return conservative, direct, matched, visible
 
@@ -374,19 +420,27 @@ async def find_candidates(engine, query, profile, ocr, vision, warnings):
     if failures:
         # Existing reader-notice allowlist; details remain internal diagnostics.
         warnings.append("A catalog provider is unavailable; results may be incomplete.")
-    if excluded:
+    if blocked_controls:
         warnings.append(
-            "Some candidates were excluded by your content controls or dislikes; no controls were relaxed."
+            "Supported possible matches were hidden by: "
+            + "; ".join(sorted(blocked_controls))
+            + ". No controls were changed."
         )
     if items:
         message = (
             "These are possible matches based on image text or catalog details that fit your clues, "
             "not a confirmed identification. Compare them with the original image."
         )
+    elif blocked_controls:
+        message = (
+            "I found possible matches supported by your clues, but they are hidden by: "
+            + "; ".join(sorted(blocked_controls))
+            + ". This is not a confirmed image identification."
+        )
+        if failures:
+            message += " Some catalog checks also failed; please try again."
     elif failures or (not pool and any("unavailable" in w.lower() for w in warnings)):
         message = "I couldn't finish checking this image because catalog search was unavailable. Please try again."
-    elif excluded:
-        message = "I couldn't find a supported match within your current content settings."
     else:
         message = "I couldn't support a match for this image. Add a readable title or another distinctive story detail."
     return DiscoveryResult(
