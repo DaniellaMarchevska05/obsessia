@@ -202,7 +202,9 @@ async def test_user_smut_and_model_instructions_never_change_controls(
     assert bool(result.items) == allowed
     assert profile.model_dump() == before
     if not allowed:
-        assert "content settings" in result.message
+        assert (
+            "Allow adult content" if rating == "explicit" else "Allow unknown content ratings"
+        ) in result.message
 
 
 async def test_query_constraints_het_genres_exclusions_and_medium(make_engine):
@@ -310,7 +312,7 @@ async def test_smut_is_discriminating_evidence_not_adult_permission(make_engine)
     denied = await engine.identify_image(
         png(), "image/png", QUERY + " with some smut", TasteProfile(allow_unknown=True)
     )
-    assert not denied.items and "content settings" in denied.message
+    assert not denied.items and "Allow adult content" in denied.message
 
 
 @pytest.mark.parametrize(
@@ -353,7 +355,7 @@ async def test_known_restricted_snapshot_not_overridden_by_safe_detail(make_engi
     target = story(1, tropes=[AGE], content_rating="explicit")
     catalog = Catalog([target], {target.id: target.model_copy(update={"content_rating": "safe"})})
     result = await make_engine(catalog).identify_image(png(), "image/png", QUERY, TasteProfile())
-    assert not result.items and not catalog.gets
+    assert not result.items and catalog.gets == [target.id]
 
 
 async def test_partial_detail_failure_retains_candidates_and_visible_notice(
@@ -403,3 +405,127 @@ async def test_hypothesis_alias_hydrates_but_fuzzy_hits_do_not_become_matches(
     catalog.details[target.id] = target.model_copy(update={"tropes": []})
     unsupported = await engine.identify_image(png(), "image/png", QUERY, TasteProfile())
     assert not unsupported.items
+
+
+@pytest.mark.parametrize("restriction", ["adult", "unknown", "dislike"])
+async def test_unrelated_restricted_hits_do_not_blame_settings(make_engine, restriction):
+    unrelated = story(
+        1,
+        title="BLOCKED_TITLE_CANARY",
+        content_rating={"adult": "explicit", "unknown": "unknown", "dislike": "safe"}[restriction],
+        tropes=["Cheating"],
+    )
+    profile = TasteProfile(disliked_tropes=["Cheating"])
+    catalog = Catalog([unrelated])
+    result = await make_engine(catalog).identify_image(png(), "image/png", QUERY, profile)
+    assert catalog.gets == [unrelated.id]
+    assert not result.items and "couldn't support a match" in result.message
+    assert "settings" not in result.message and "hidden" not in str(result.warnings)
+    assert "BLOCKED_TITLE_CANARY" not in result.model_dump_json()
+
+
+@pytest.mark.parametrize(
+    "rating,profile,label",
+    [
+        ("explicit", TasteProfile(allow_unknown=True), "Allow adult content (off)"),
+        ("erotica", TasteProfile(), "Allow adult content (off)"),
+        ("unknown", TasteProfile(allow_adult=True), "Allow unknown content ratings (off)"),
+        ("safe", TasteProfile(disliked_tropes=["Cheating"]), "excluded themes or dealbreakers"),
+        ("safe", TasteProfile(dealbreakers=["Cheating"]), "excluded themes or dealbreakers"),
+    ],
+)
+async def test_supported_blocked_match_explains_actual_control_without_metadata(
+    make_engine, rating, profile, label
+):
+    target = story(
+        87654,
+        title="HIDDEN_TITLE_CANARY",
+        content_rating=rating,
+        tropes=[AGE, "Cheating"],
+        alternative_titles=["HIDDEN_ALIAS"],
+        description="PRIVATE_SYNOPSIS",
+        cover_url="https://hidden.test/cover.jpg",
+    )
+    result = await make_engine(Catalog([target])).identify_image(png(), "image/png", QUERY, profile)
+    assert not result.items and not result.evidence
+    assert "supported by your clues" in result.message and label in result.message
+    assert "Your taste" in result.message and "not a confirmed" in result.message
+    for secret in (
+        target.id,
+        target.title,
+        "HIDDEN_ALIAS",
+        "PRIVATE_SYNOPSIS",
+        target.cover_url,
+        target.sources[0].url,
+    ):
+        assert secret not in result.model_dump_json()
+    if rating == "safe":
+        assert "Allow adult content" not in result.message
+        assert "Allow unknown content ratings" not in result.message
+
+
+async def test_contradictions_and_failed_support_precede_blocking_reason(make_engine):
+    summaries = [
+        story(1, tropes=[AGE], content_rating="explicit"),
+        story(2, tropes=[AGE], content_rating="explicit"),
+        story(3, tropes=[AGE], content_rating="explicit"),
+    ]
+    details = {
+        "mu:1": summaries[0].model_copy(update={"genres": ["Action"]}),
+        "mu:2": summaries[1].model_copy(update={"genres": ["Romance", "Yaoi"]}),
+        "mu:3": summaries[2].model_copy(update={"tropes": []}),
+    }
+    result = await make_engine(Catalog(summaries, details)).identify_image(
+        png(), "image/png", QUERY, TasteProfile()
+    )
+    assert not result.items and "settings" not in result.message
+    assert not any("hidden" in w for w in result.warnings)
+
+
+async def test_unverified_restricted_hit_reports_failure_not_policy(make_engine, monkeypatch):
+    target = story(1, tropes=[AGE], content_rating="explicit")
+    catalog = Catalog([target])
+
+    async def get(sid):
+        raise TimeoutError()
+
+    monkeypatch.setattr(catalog, "get", get)
+    result = await make_engine(catalog).identify_image(png(), "image/png", QUERY, TasteProfile())
+    assert not result.items and "catalog search was unavailable" in result.message
+    assert "Allow adult" not in result.message and not any("hidden" in w for w in result.warnings)
+
+
+async def test_supported_blocked_and_failed_checks_both_explained(make_engine, monkeypatch):
+    target = story(1, tropes=[AGE], content_rating="explicit")
+    catalog = Catalog([target, story(2, tropes=[AGE])])
+
+    async def get(sid):
+        if sid == target.id:
+            return target
+        raise TimeoutError()
+
+    monkeypatch.setattr(catalog, "get", get)
+    result = await make_engine(catalog).identify_image(png(), "image/png", QUERY, TasteProfile())
+    assert "Allow adult content" in result.message and "checks also failed" in result.message
+    assert not result.items and not result.evidence
+
+
+async def test_permitted_lead_gets_detail_budget_among_restricted_hits(make_engine):
+    restricted = [story(i, tropes=[AGE, GLASSES], content_rating="explicit") for i in range(1, 21)]
+    target = story(99, title="Permitted Story", tropes=[AGE])
+    summary = target.model_copy(update={"tropes": []})
+    catalog = Catalog([*restricted, summary], {t.id: t for t in [*restricted, target]})
+    result = await make_engine(catalog).identify_image(png(), "image/png", QUERY, TasteProfile())
+    assert [r.title.id for r in result.items] == [target.id]
+    assert target.id in catalog.gets and len(catalog.gets) <= 8
+    assert all(t.title not in result.model_dump_json() for t in restricted)
+
+
+async def test_image_only_explains_missing_clues_without_querying_restricted_noise(make_engine):
+    catalog = Catalog([story(1, content_rating="explicit")])
+    result = await make_engine(catalog, guesses=["Fixture 1"]).identify_image(
+        png(), "image/png", "", TasteProfile()
+    )
+    assert not result.items and not catalog.calls and not catalog.gets and not catalog.lookups
+    assert "image alone" in result.message and "story details" in result.message
+    assert "settings" not in result.message

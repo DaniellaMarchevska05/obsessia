@@ -133,7 +133,7 @@ function DiscoverySession({
                 setThread(result.thread_id);
                 setTitles(result.items.map((r: any) => r.title));
                 setRecommendations(result.items);
-                setQuery("");
+                if (mode !== "image") setQuery("");
               }).finally(() => {
                 pending.current = false;
               });

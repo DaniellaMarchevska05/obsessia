@@ -158,4 +158,9 @@ async def test_image_clues_keep_abstention_and_candidate_language(
         )
     else:
         assert not result.items and result.route == "image_unidentified"
-        assert "couldn't" in result.message
+        if blocked:
+            assert "Allow adult content (off)" in result.message
+            assert "not a confirmed" in result.message
+            assert result.evidence == []
+        else:
+            assert "couldn't" in result.message

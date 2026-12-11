@@ -229,12 +229,10 @@ test("replacement and removal revoke previews and keep keyboard focus on the pic
   await expect(page.locator(".image-preview img")).toHaveCount(0);
   const evidence = test.info().outputPath("keyboard-remove-focused-picker.png");
   await page.screenshot({ path: evidence, fullPage: true });
-  await test
-    .info()
-    .attach("Keyboard remove restores picker", {
-      path: evidence,
-      contentType: "image/png",
-    });
+  await test.info().attach("Keyboard remove restores picker", {
+    path: evidence,
+    contentType: "image/png",
+  });
   await page.locator("input[type=file]").setInputFiles(await panel(page));
   await expect(page.locator(".image-preview img")).toBeVisible();
   await page.getByRole("button", { name: "Talk it through" }).click();
@@ -618,4 +616,89 @@ test("delayed MIME extraction cannot restore removed replaced or unmounted files
     .getByRole("button", { name: "Find a story", exact: true })
     .click();
   await expect(page.locator(".image-preview img")).toHaveCount(0);
+});
+
+test("image no-match preserves bytes and clues for resubmission while conversation resets stay private", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  const file = await panel(page);
+  const clues = "A red scarf at a rainy station";
+  await page.locator("input[type=file]").setInputFiles(file);
+  await page.getByLabel("Extra clues (optional)").fill(clues);
+  await page.getByRole("button", { name: "Find title", exact: true }).click();
+  await expect(
+    page.getByText("No matching story found in this test."),
+  ).toBeVisible();
+  await expect(page.getByLabel("Extra clues (optional)")).toHaveValue(clues);
+
+  for (const [width, height] of [
+    [1440, 1000],
+    [768, 1024],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(
+      page.getByRole("img", { name: "Selected image preview" }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    const path = test.info().outputPath(`fixture-image-no-match-${width}.png`);
+    await page.screenshot({ path, fullPage: true });
+    await test
+      .info()
+      .attach(`Fixture image no-match ${width}`, {
+        path,
+        contentType: "image/png",
+      });
+  }
+
+  await page.getByRole("button", { name: "Find title", exact: true }).click();
+  await expect(
+    page.getByText("No matching story found in this test."),
+  ).toHaveCount(2);
+  expect(state.writes).toHaveLength(2);
+  for (const body of state.writes) {
+    expect(body.includes(file.buffer)).toBe(true);
+    expect(body.toString()).toContain('name="query"\r\n\r\n' + clues);
+  }
+  await expect(page.getByLabel("Extra clues (optional)")).toHaveValue(clues);
+
+  await page.getByRole("button", { name: "New conversation" }).click();
+  await expect(page.getByLabel("Extra clues (optional)")).toHaveValue("");
+  await expect(
+    page.getByRole("button", { name: "Add an image", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(clues, { exact: true })).toHaveCount(0);
+
+  await page.route("**/api/discover", (route) =>
+    route.fulfill({
+      json: {
+        message: "Text discovery test response.",
+        items: [],
+        warnings: [],
+        thread_id: "fixture-thread",
+      },
+    }),
+  );
+  for (const [mode, submit] of [
+    ["Talk it through", "Find my next chapter"],
+    ["Find a forgotten title", "Find this title"],
+  ]) {
+    await page.getByRole("button", { name: mode, exact: true }).click();
+    await page.getByLabel("Your story clues").fill(clues);
+    await page.getByRole("button", { name: submit, exact: true }).click();
+    await expect(page.getByText("Text discovery test response.")).toBeVisible();
+    await expect(page.getByLabel("Your story clues")).toHaveValue("");
+  }
+  await page
+    .getByRole("button", { name: "From an image", exact: true })
+    .click();
+  await expect(page.getByLabel("Extra clues (optional)")).toHaveValue("");
+  await expect(
+    page.getByRole("button", { name: "Add an image", exact: true }),
+  ).toBeVisible();
 });
