@@ -37,6 +37,6 @@ Application telemetry exports an allowlist of operational attributes, fixed oper
 
 ## Delivery pipeline
 
-CI runs on feature branches and pull requests. A separate manually triggered/tagged release workflow publishes immutable commit-addressed containers only after backend, frontend, container and dependency checks have passed for that commit. It does not deploy to paid infrastructure. Configure your own host to pull those containers if desired.
+CI runs on pull requests, pushes to `main`, and manual dispatch. Python lint covers application code, evaluations and maintenance scripts, including the dependency security gate. A separate manually triggered/tagged release workflow publishes immutable commit-addressed containers only after backend, frontend, container and dependency checks have passed for that commit. It does not deploy to paid infrastructure. Configure your own host to pull those containers if desired.
 
 The dependency job audits the exact Python and npm lockfiles and is also required for releases. Any temporary Python advisory exception is scoped to an exact package version and advisory ID in `security/dependency-exceptions.json`. Expired exceptions, newly fixable advisories and new vulnerabilities fail the check. Full scan results remain available as CI artifacts; warnings are not presented as a vulnerability-free scan. See [the security review](security-review.md) for the current upstream limitation.
