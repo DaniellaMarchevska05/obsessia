@@ -21,6 +21,10 @@ Passwords use Argon2. Random session tokens are stored as SHA-256 hashes, expire
 
 Per-user ownership is part of every personal-record key. Resource IDs from another account cannot access its library, collections or conversation history. The app validates JSON, images, content type, dimensions and request byte size; serves provider metadata as text; and does not execute content returned by catalog or search tools. It has request timeouts and process-local rate limits.
 
+Nginx overwrites incoming forwarding headers at the proxy boundary. Uvicorn trusts only peers listed in `FORWARDED_ALLOW_IPS`, which defaults to loopback. For public deployment, configure the actual proxy IP or dedicated proxy network CIDR; do not use `*` on an API reachable by untrusted clients. With the conservative Compose default, nginx is not a trusted forwarding peer and clients share its IP rate-limit buckets, including authenticated clients. Limits separate authentication and general API requests, not individual accounts. Changing a proxy container's IP requires updating trust configuration.
+
+Set `COOKIE_SECURE=true` and HTTPS origins when serving over TLS. Development defaults deliberately support loopback HTTP. Preference arrays are limited to 50 entries, each at most 200 characters, to bound stored and reused input.
+
 The MVP has no email verification, password reset, administrator console or multi-worker distributed rate limiter. An external reverse proxy should enforce TLS, connection/body timeouts and request limits for public deployment. Add database migrations and a backup/restore routine before extending the schema. `create_all` initializes a new schema; it does not migrate an older one.
 
 ## Data retention and licensing
@@ -29,6 +33,10 @@ There is no bulk import or unauthorized scraping. The app keeps short-lived prov
 
 Uploaded images are processed transiently. A configured remote vision service receives submitted images; the UI explains that capability. No remote model is enabled by default. Local OCR requires no external upload beyond the Obsessia API. Search queries sent to configured search/model providers are subject to those providers' policies. Do not enable provider debug logging containing payloads.
 
+Application telemetry exports an allowlist of operational attributes, fixed operation names or framework route templates, and usage/cost data. Raw URLs, captured headers, SQL, arbitrary metadata and span-link attributes and propagated tracestate are dropped at the exporter. Metric dimensions are allowlisted and exemplars disabled to prevent filtered fields reappearing in samples. Implicit LangSmith graph tracing is disabled within the discovery workflow even if global tracing is enabled; explicit sanitized OTEL/Langfuse observations remain available.
+
 ## Delivery pipeline
 
-CI runs on feature branches and pull requests. A separate manually triggered/tagged release workflow publishes immutable commit-addressed containers only after backend, frontend and container checks have passed for that commit. It does not deploy to paid infrastructure. Configure your own host to pull those containers if desired.
+CI runs on feature branches and pull requests. A separate manually triggered/tagged release workflow publishes immutable commit-addressed containers only after backend, frontend, container and dependency checks have passed for that commit. It does not deploy to paid infrastructure. Configure your own host to pull those containers if desired.
+
+The dependency job audits the exact Python and npm lockfiles and is also required for releases. Any temporary Python advisory exception is scoped to an exact package version and advisory ID in `security/dependency-exceptions.json`. Expired exceptions, newly fixable advisories and new vulnerabilities fail the check. Full scan results remain available as CI artifacts; warnings are not presented as a vulnerability-free scan. See [the security review](security-review.md) for the current upstream limitation.
