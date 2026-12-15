@@ -12,6 +12,7 @@ from app.domain import CatalogResult, TasteProfile, Title
 from app.observability import operation
 
 from .editorial import EDITORIAL_SHELVES, editorial_pool
+from .http_json import read_json
 from .mcp_client import MCPConfig, MCPConnection, ProviderUnavailable, structured
 from .normalize import deduplicate, from_mangadex, from_mu, key
 from .pagination import CatalogPager
@@ -179,13 +180,18 @@ class CatalogService:
             if delay > 0:
                 await asyncio.sleep(delay)
             self._md_last = time.monotonic()
-            response = await self._http.get(
-                f"https://api.mangadex.org/manga/{sid}", params={"includes[]": "cover_art"}
-            )
-        if response.status_code == 404:
-            return None
-        response.raise_for_status()
-        data = response.json()
+            try:
+                data = await read_json(
+                    self._http,
+                    "GET",
+                    f"https://api.mangadex.org/manga/{sid}",
+                    params={"includes[]": "cover_art"},
+                    deadline=12,
+                )
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code == 404:
+                    return None
+                raise
         if data.get("result") != "ok" or not isinstance(data.get("data"), dict):
             raise ProviderUnavailable("MangaDex metadata unavailable.")
         title = from_mangadex(data["data"])

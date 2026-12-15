@@ -12,6 +12,7 @@ import uuid
 from dataclasses import dataclass, field
 
 import httpx
+from app.catalog.http_json import read_json
 from app.catalog.normalize import key
 from app.domain import Title
 from app.observability import operation, record_model_usage
@@ -28,11 +29,16 @@ class RetrievalSignals:
 def cosine(a: list[float], b: list[float]) -> float:
     if len(a) != len(b) or not a:
         raise ValueError("Embedding dimension mismatch")
-    norm_a = math.sqrt(sum(x * x for x in a))
-    norm_b = math.sqrt(sum(x * x for x in b))
-    if not norm_a or not norm_b:
+    if not all(type(v) in {int, float} and math.isfinite(v) for v in [*a, *b]):
+        raise ValueError("Embedding values must be finite numbers")
+    scale_a, scale_b = max(map(abs, a)), max(map(abs, b))
+    if not scale_a or not scale_b:
         raise ValueError("Zero embedding has no cosine similarity")
-    return max(-1.0, min(1.0, sum(x * y for x, y in zip(a, b, strict=True)) / (norm_a * norm_b)))
+    a, b = [v / scale_a for v in a], [v / scale_b for v in b]
+    norm_a, norm_b = math.hypot(*a), math.hypot(*b)
+    return max(
+        -1.0, min(1.0, math.fsum(x * y for x, y in zip(a, b, strict=True)) / (norm_a * norm_b))
+    )
 
 
 def metadata(title: Title) -> str:
@@ -63,13 +69,15 @@ class CandidateRetriever:
     async def _embed(self, texts: list[str]) -> list[list[float]]:
         with operation("retrieval.embeddings", kind="tool"):
             async with httpx.AsyncClient(timeout=15, follow_redirects=False) as client:
-                response = await client.post(
+                payload = await read_json(
+                    client,
+                    "POST",
                     f"{self.base_url}/embeddings",
+                    max_bytes=8 * 1024 * 1024,
+                    deadline=15,
                     headers={"Authorization": f"Bearer {self.key}"} if self.key else {},
                     json={"model": self.model, "input": texts, "encoding_format": "float"},
                 )
-                response.raise_for_status()
-                payload = response.json()
         record_model_usage(self.model, int(payload.get("usage", {}).get("prompt_tokens", 0)), 0)
         raw = payload["data"]
         if len(raw) != len(texts) or sorted(r["index"] for r in raw) != list(range(len(texts))):
@@ -133,7 +141,14 @@ class CandidateRetriever:
                         "Temporary vector cleanup could not be confirmed."
                     )
                 finally:
-                    await client.close()
+                    try:
+                        async with asyncio.timeout(3):
+                            await client.close()
+                    except Exception:
+                        warnings.append("Temporary vector client shutdown could not be confirmed.")
+                        logging.getLogger("obsessia.retrieval").warning(
+                            "Temporary vector client shutdown could not be confirmed."
+                        )
 
             task = asyncio.create_task(cleanup())
             try:

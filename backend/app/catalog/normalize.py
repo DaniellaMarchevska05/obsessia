@@ -37,6 +37,17 @@ def number(value, lower=0, upper=10):
 
 
 def names(records, field):
+    if records is None:
+        return []
+    if not isinstance(records, list):
+        raise ValueError("Invalid provider name collection")
+    if field in {"genre", "category"} and any(
+        not isinstance(row, dict) or not isinstance(row.get(field), str) or not row[field].strip()
+        for row in records
+    ):
+        # Dropping malformed classification data could turn restricted content
+        # into unknown and expose it when only unknown ratings are allowed.
+        raise ValueError("Invalid provider classification")
     return list(
         dict.fromkeys(
             clean(x[field]) for x in records or [] if isinstance(x, dict) and x.get(field)

@@ -2,10 +2,28 @@
 
 import asyncio
 import io
+import os
 import shutil
 import warnings
 
 from PIL import Image, UnidentifiedImageError
+
+
+def ocr_environment() -> dict[str, str]:
+    # The OCR parser processes untrusted bytes and needs no application credentials.
+    allowed = (
+        "PATH",
+        "LANG",
+        "LC_ALL",
+        "LC_CTYPE",
+        "SYSTEMROOT",
+        "WINDIR",
+        "TEMP",
+        "TMP",
+        "TMPDIR",
+        "TESSDATA_PREFIX",
+    )
+    return {name: os.environ[name] for name in allowed if name in os.environ}
 
 
 def validate_image(data: bytes, mime: str) -> None:
@@ -46,6 +64,7 @@ async def extract_text(data: bytes) -> str:
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
+        env=ocr_environment(),
     )
     try:
         async with asyncio.timeout(8):

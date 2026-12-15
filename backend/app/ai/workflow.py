@@ -9,6 +9,7 @@ import operator
 import os
 import re
 import shutil
+from contextvars import Context
 from typing import Annotated, TypedDict
 
 from app.catalog.mcp_client import MCPConfig, MCPConnection, structured
@@ -17,6 +18,8 @@ from app.catalog.service import CatalogService, category_matches
 from app.domain import CatalogResult, DiscoveryResult, Recommendation, TasteProfile, Title
 from app.observability import operation
 from langgraph.graph import END, START, StateGraph
+from langsmith import tracing_context
+from opentelemetry import context as otel_context
 
 from .image_candidates import find_candidates
 from .images import extract_text, validate_image
@@ -321,10 +324,11 @@ class DiscoveryEngine:
     ) -> DiscoveryResult:
         if mode not in {"conversation", "title_finder"}:
             raise ValueError("Unsupported discovery mode")
+        # LangChain otherwise enables raw graph-state export from ambient tracing.
         with operation("discovery.run", kind="agent"):
             try:
                 async with asyncio.timeout(180):
-                    state = await self.graph.ainvoke(
+                    state = await self._invoke_graph(
                         {
                             "query": query[:2000],
                             "mode": mode,
@@ -334,7 +338,6 @@ class DiscoveryEngine:
                             "warnings": [],
                             "evidence": [],
                         },
-                        config={"recursion_limit": 16},
                     )
                 return state["result"]
             except TimeoutError:
@@ -345,6 +348,22 @@ class DiscoveryEngine:
                     route=mode,
                     memory=parse_query(query, profile, mode, (history or [])[-20:]).model_dump(),
                 )
+
+    async def _invoke_graph(self, state):
+        # Explicit inherited callbacks can bypass LangSmith's disabled flag.
+        # Use a fresh task context; carry only our existing OTEL parent so the
+        # approved sanitized observations stay connected to the request trace.
+        parent = otel_context.get_current()
+
+        async def invoke():
+            token = otel_context.attach(parent)
+            try:
+                with tracing_context(enabled=False, parent=False):
+                    return await self.graph.ainvoke(state, config={"recursion_limit": 16})
+            finally:
+                otel_context.detach(token)
+
+        return await asyncio.create_task(invoke(), context=Context())
 
     @staticmethod
     def state_handoff(

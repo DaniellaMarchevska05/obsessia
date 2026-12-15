@@ -4,10 +4,11 @@ import base64
 import os
 
 import httpx
+from app.catalog.http_json import read_json
 from app.observability import operation, record_model_usage
 from pydantic import BaseModel, ConfigDict, Field
 
-from .parsing import GENRES, TROPES, ParsedQuery, mentioned
+from .parsing import GENRES, NEGATION, TROPES, ParsedQuery, mentioned
 
 
 class VisionClues(BaseModel):
@@ -39,7 +40,9 @@ class ModelGateway:
         specification["required"] = list(specification["properties"])
         with operation("model.structured", kind="generation"):
             async with httpx.AsyncClient(timeout=25, follow_redirects=False) as client:
-                response = await client.post(
+                payload = await read_json(
+                    client,
+                    "POST",
                     f"{self.base_url}/chat/completions",
                     headers={"Authorization": f"Bearer {self.api_key}"} if self.api_key else {},
                     json={
@@ -60,8 +63,6 @@ class ModelGateway:
                         },
                     },
                 )
-                response.raise_for_status()
-                payload = response.json()
         usage = payload.get("usage", {})
         record_model_usage(
             model, int(usage.get("prompt_tokens", 0)), int(usage.get("completion_tokens", 0))
@@ -79,16 +80,19 @@ class ModelGateway:
         )
         # Ground every model-suggested term in user text. Model cannot expand safety,
         # override the selected mode, or invent titles/categories as evidence.
+        positive = NEGATION.sub(" ", query)
         return deterministic.model_copy(
             update={
                 "search_terms": [
-                    s[:400] for s in parsed.search_terms if s.strip() and mentioned(s, query)
+                    s[:400]
+                    for s in parsed.search_terms
+                    if s.strip() and (mentioned(s, positive) or s in deterministic.search_terms)
                 ][:3]
                 or deterministic.search_terms,
                 "genres": list(
                     dict.fromkeys(
                         deterministic.genres
-                        + [g for g in parsed.genres if g in GENRES and mentioned(g, query)]
+                        + [g for g in parsed.genres if g in GENRES and mentioned(g, positive)]
                     )
                 )[:10],
                 "preferred_tropes": list(
@@ -97,7 +101,7 @@ class ModelGateway:
                         + [
                             t
                             for t in parsed.preferred_tropes
-                            if t in TROPES and mentioned(t, query)
+                            if t in TROPES and mentioned(t, positive)
                         ]
                     )
                 )[:10],
