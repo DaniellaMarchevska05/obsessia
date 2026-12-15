@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 uv sync --frozen --group evaluation
-uv run --group evaluation ruff check backend evaluation
+uv run --group evaluation ruff check backend evaluation scripts
 uv run --group evaluation pytest -q
 uv run --group evaluation python -m evaluation.run --gate --output evaluation/results/ranking.json
 DEEPEVAL_TELEMETRY_OPT_OUT=YES uv run --group evaluation python -m evaluation.deepeval_gate

@@ -58,7 +58,7 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen --group evaluation --python 3.12
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
-      - run: uv run --group evaluation ruff check backend evaluation
+      - run: uv run --group evaluation ruff check backend evaluation scripts
       - run: uv run --group evaluation pytest --cov=app --cov-report=term-missing --cov-report=xml -q
       - run: uv run --group evaluation python -m evaluation.run --gate --output evaluation/results/ranking.json
       - run: uv run --group evaluation python -m evaluation.deepeval_gate
