@@ -69,6 +69,11 @@ function App() {
     [entries, setEntries] = useState<Entry[]>([]),
     [collections, setCollections] = useState<Collection[]>([]),
     [dna, setDna] = useState<any>(null),
+    [privateOwners, setPrivateOwners] = useState({
+      library: "",
+      collections: "",
+      dna: "",
+    }),
     [recommendations, setRecommendations] = useState<Recommendation[]>([]),
     [legal, setLegal] = useState<string | null>(null),
     [caps, setCaps] = useState<any>(null),
@@ -88,13 +93,32 @@ function App() {
     setSelected(null);
   }, [route]);
   useEffect(() => {
-    // Filters and history within Explore must not dismiss its content controls.
-    setControls(false);
+    // Leaving Explore dismisses controls; returning via a recovery action can open them.
+    if (page !== "Explore") setControls(false);
     setNotice("");
   }, [page]);
+  const {
+    run: savePreference,
+    error: preferenceError,
+    busy: savingPreference,
+  } = useOperation();
   const owner = user?.id || "anonymous";
   const hydrated =
     authReady && !user?.needs_username && tasteReady && tasteOwner === owner;
+  const savedPolicyReady = hydrated && !savingPreference && !preferenceError;
+  const savedPolicyPage =
+    ["Find a story", "My library", "Collections", "Reading DNA"].includes(
+      page,
+    ) ||
+    (page === "Explore" && view === "for-you");
+  const contentOwner = JSON.stringify([
+    owner,
+    taste.allow_unknown,
+    taste.allow_adult,
+    taste.disliked_tropes,
+    taste.dealbreakers,
+  ]);
+  const discoveryOwner = JSON.stringify([owner, taste]);
   const home =
     page === "Explore" &&
     view === "browse" &&
@@ -104,9 +128,8 @@ function App() {
     !shelf;
   const shelfName = editorialShelves.find((s) => s.id === shelf)?.name;
   const catalogKey = JSON.stringify([
-    user?.id,
-    taste.allow_unknown,
-    taste.allow_adult,
+    contentOwner,
+    view === "for-you" ? taste : null,
     search,
     shelf,
     category,
@@ -193,6 +216,10 @@ function App() {
     setCatalogPage({ items: [] });
     setLoading(true);
     if (!hydrated) return;
+    if (savedPolicyPage && !savedPolicyReady) {
+      setLoading(false);
+      return;
+    }
     if (home) {
       setLoading(false);
       return;
@@ -211,7 +238,8 @@ function App() {
       setLoading(false);
       return;
     }
-    api(path)
+    const controller = new AbortController();
+    api(path, "GET", undefined, controller.signal)
       .then((x) => {
         if (!active) return;
         if (page === "Explore") {
@@ -225,9 +253,24 @@ function App() {
           setRecommendations(view === "for-you" ? x.items : []);
           setCatalogMessage(catalogNotice(x.warnings, x.items.length > 0));
         }
-        if (page === "My library") setEntries(x.items);
-        if (page === "Collections") setCollections(x.items);
-        if (page === "Reading DNA") setDna(x);
+        if (page === "My library") {
+          setEntries(x.items);
+          setPrivateOwners((current) => ({
+            ...current,
+            library: contentOwner,
+          }));
+        }
+        if (page === "Collections") {
+          setCollections(x.items);
+          setPrivateOwners((current) => ({
+            ...current,
+            collections: contentOwner,
+          }));
+        }
+        if (page === "Reading DNA") {
+          setDna(x);
+          setPrivateOwners((current) => ({ ...current, dna: contentOwner }));
+        }
       })
       .catch((e) => {
         if (active) fail(e);
@@ -237,17 +280,20 @@ function App() {
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [
     hydrated,
+    savedPolicyReady,
+    savedPolicyPage,
     home,
     page,
     search,
     shelf,
     category,
     gems,
-    taste.allow_unknown,
-    taste.allow_adult,
+    taste,
+    contentOwner,
     user,
     reload,
     view,
@@ -257,6 +303,7 @@ function App() {
     setEntries([]);
     setCollections([]);
     setDna(null);
+    setPrivateOwners({ library: "", collections: "", dna: "" });
     setTitles([]);
     setRecommendations([]);
     setTaste(defaultTaste);
@@ -300,7 +347,6 @@ function App() {
   };
   const tasteDraft = useRef(taste);
   tasteDraft.current = taste;
-  const { run: savePreference, error: preferenceError } = useOperation();
   const updateContent = (
     key: "allow_unknown" | "allow_adult",
     value: boolean,
@@ -308,10 +354,14 @@ function App() {
     const next = { ...tasteDraft.current, [key]: value };
     tasteDraft.current = next;
     setTaste(next);
-    if (user)
+    if (user) {
+      // Responses read under the old persisted policy cannot own the new view.
+      setPrivateOwners({ library: "", collections: "", dna: "" });
+      setCatalogOwner("");
       savePreference(async () => {
         await api("/taste", "PUT", next);
       });
+    }
   };
   const navigate = (p: string) => {
     if (pages.includes(p as PageName)) setRoute({ page: p as PageName });
@@ -472,6 +522,25 @@ function App() {
               Sign in or create account
             </button>
           </section>
+        ) : savedPolicyPage && hydrated && !savedPolicyReady ? (
+          preferenceError ? (
+            <Alert
+              actions={
+                <button
+                  onClick={() => {
+                    setRoute({ page: "Explore", view: "browse" });
+                    setControls(true);
+                  }}
+                >
+                  Review content controls
+                </button>
+              }
+            >
+              Save your content choices before loading these stories.
+            </Alert>
+          ) : (
+            <p role="status">Saving your content choices…</p>
+          )
         ) : (
           <>
             {page === "Explore" && (
@@ -722,11 +791,7 @@ function App() {
                 )}
                 {home && hydrated && (
                   <CatalogShelves
-                    key={[
-                      user?.id,
-                      taste.allow_unknown,
-                      taste.allow_adult,
-                    ].join(":")}
+                    key={contentOwner}
                     taste={taste}
                     onSelect={setSelected}
                     onControls={() => setControls(true)}
@@ -746,20 +811,43 @@ function App() {
               </>
             )}
             <div hidden={page !== "Find a story"}>
-              <DiscoveryPage
-                active={page === "Find a story"}
-                mode={mode}
-                onModeChange={(mode) => setRoute({ mode })}
-                key={user?.id || "anonymous"}
-                user={user}
-                setAuth={setAuth}
-                caps={caps}
-                setSelected={setSelected}
-              />
+              {savedPolicyReady ? (
+                <DiscoveryPage
+                  active={page === "Find a story"}
+                  mode={mode}
+                  onModeChange={(mode) => setRoute({ mode })}
+                  key={discoveryOwner}
+                  user={user}
+                  setAuth={setAuth}
+                  caps={caps}
+                  setSelected={setSelected}
+                />
+              ) : preferenceError ? (
+                <Alert
+                  actions={
+                    <button
+                      onClick={() => {
+                        setRoute({ page: "Explore", view: "browse" });
+                        setControls(true);
+                      }}
+                    >
+                      Review content controls
+                    </button>
+                  }
+                >
+                  Save your content choices before discovering more stories.
+                </Alert>
+              ) : page === "Find a story" ? (
+                <p role="status">Loading your content choices…</p>
+              ) : null}
             </div>
             {page === "My library" && (
               <LibraryPage
-                entries={entries}
+                entries={
+                  savedPolicyReady && privateOwners.library === contentOwner
+                    ? entries
+                    : []
+                }
                 loading={mutating || loading}
                 navigate={navigate}
                 setSelected={setSelected}
@@ -767,20 +855,24 @@ function App() {
             )}
             {page === "Collections" && (
               <CollectionsPage
-                collections={collections}
+                collections={
+                  savedPolicyReady && privateOwners.collections === contentOwner
+                    ? collections
+                    : []
+                }
                 setReload={setReload}
                 loading={mutating || loading}
                 cards={cards}
               />
             )}
-            {page === "Your taste" && !tasteReady && (
+            {page === "Your taste" && !hydrated && (
               <p role="status">
                 {tasteError
                   ? "Preferences are unavailable. Retry before editing."
                   : "Loading your preferences…"}
               </p>
             )}
-            {page === "Your taste" && tasteReady && (
+            {page === "Your taste" && hydrated && (
               <TastePage
                 taste={taste}
                 setTaste={setTaste}
@@ -788,7 +880,10 @@ function App() {
                 loading={mutating || loading}
               />
             )}
-            {page === "Reading DNA" && dna && <ReadingDNA dna={dna} />}
+            {page === "Reading DNA" &&
+              savedPolicyReady &&
+              privateOwners.dna === contentOwner &&
+              dna && <ReadingDNA dna={dna} />}
           </>
         )}
         {loading && (
@@ -832,13 +927,9 @@ function App() {
           loading={mutating}
         />
       )}
-      {selected && hydrated && (
+      {selected && savedPolicyReady && (
         <TitleDialog
-          key={
-            selected.id +
-            String(taste.allow_unknown) +
-            String(taste.allow_adult)
-          }
+          key={selected.id + contentOwner}
           taste={taste}
           setAuth={setAuth}
           selected={selected}

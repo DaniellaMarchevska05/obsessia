@@ -1,3 +1,4 @@
+import { validResponse } from "./responseValidation";
 export type User = {
   id: string;
   email: string;
@@ -181,6 +182,11 @@ async function request<T = any>(
           });
     if (owner !== generation || controller.signal.aborted)
       throw new StaleRequest();
+    if (!validResponse(path, method, data))
+      throw new ApiError(
+        502,
+        "We couldn't load this response. Please try again.",
+      );
     return data as T;
   } catch (e) {
     if (owner !== generation || controller.signal.aborted)

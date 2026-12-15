@@ -167,7 +167,7 @@ test("malformed discovery stays safe while local image validation stays useful",
   await page.getByLabel("Your story clues").fill("A quiet adventure");
   await page.getByRole("button", { name: "Find my next chapter" }).click();
   await expect(page.getByRole("alert").locator(":scope > p")).toHaveText(
-    "Something went wrong. Please try again.",
+    "We couldn't load this response. Please try again.",
   );
   await expect(page.locator("main")).not.toContainText(
     /PRIVATE_MALFORMED_CANARY|TypeError|Cannot read|properties of null/,
