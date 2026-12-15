@@ -148,12 +148,16 @@ def test_atomic_first_writes_and_serial_thread_turns(tmp_path):
 
 def test_deadline_cancels_engine_without_late_persistence(tmp_path):
     class SlowDiscovery(FixtureDiscovery):
+        entered = False
         finished = False
         cancelled = False
 
         async def run(self, *args):
+            self.entered = True
             try:
-                await asyncio.sleep(0.3)
+                # Stay pending until cancellation; elapsed time must not let this
+                # fixture finish on a busy CI runner.
+                await asyncio.Event().wait()
                 self.finished = True
                 return DiscoveryResult(message="late")
             except asyncio.CancelledError:
@@ -164,14 +168,16 @@ def test_deadline_cancels_engine_without_late_persistence(tmp_path):
     app, client = make_client(tmp_path, discovery)
     for m in app.user_middleware:
         if m.cls is RequestDeadlineMiddleware:
-            m.kwargs["discovery_seconds"] = 0.05
+            # Include authentication/database setup in the request budget without
+            # letting it consume the entire deadline before the engine starts.
+            m.kwargs["discovery_seconds"] = 1
     with client as c:
         register(c)
         c.headers["Origin"] = "http://localhost:5173"
         start = time.monotonic()
         assert c.post("/api/discover", json={"query": "slow"}).status_code == 504
-        assert time.monotonic() - start < 0.25
-        assert discovery.cancelled and not discovery.finished
+        assert time.monotonic() - start < 3
+        assert discovery.entered and discovery.cancelled and not discovery.finished
 
         async def threads():
             async with app.state.sessions() as db:

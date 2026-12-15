@@ -2,7 +2,63 @@
 
 import asyncio
 
+from starlette.datastructures import MutableHeaders
 from starlette.responses import JSONResponse
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+}
+
+
+class PasswordWork:
+    """Bound native Argon2 jobs, including jobs whose HTTP request was cancelled."""
+
+    def __init__(self, concurrency=2):
+        self._slots = asyncio.Semaphore(concurrency)
+        self._tasks = set()
+
+    async def run(self, function, *args):
+        await self._slots.acquire()
+        task = asyncio.create_task(asyncio.to_thread(function, *args))
+        self._tasks.add(task)
+
+        def finished(task):
+            self._tasks.discard(task)
+            self._slots.release()
+            # A disconnected requester may no longer be awaiting this exception.
+            if not task.cancelled():
+                task.exception()
+
+        task.add_done_callback(finished)
+        # Cancelling to_thread does not stop its native worker. Keep the reservation
+        # until the worker actually finishes, rather than freeing it on disconnect.
+        return await asyncio.shield(task)
+
+    async def close(self):
+        if self._tasks:
+            await asyncio.gather(*self._tasks, return_exceptions=True)
+
+
+class SecurityHeadersMiddleware:
+    """Apply response policy to early rejections and timeouts as well as routes."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def secured_send(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers.update(SECURITY_HEADERS)
+            await send(message)
+
+        await self.app(scope, receive, secured_send)
 
 
 class BodyLimitMiddleware:

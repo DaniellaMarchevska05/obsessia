@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import math
 import os
 import threading
 import time
@@ -14,9 +15,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 from opentelemetry import metrics, trace
+from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import Event, ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExporter
-from opentelemetry.trace import Status, StatusCode
+from opentelemetry.sdk.util.instrumentation import InstrumentationScope
+from opentelemetry.trace import Link, SpanContext, Status, StatusCode, TraceState
 
 _logger = logging.getLogger("obsessia.telemetry")
 _configured = False
@@ -34,26 +37,77 @@ _totals: dict[str, dict[str, float]] = defaultdict(
     }
 )
 
+# Export only operational fields. A denylist misses URL queries, custom captured
+# headers, database statements and payloads nested inside arbitrary metadata.
+_SPAN_ATTRIBUTES = frozenset(
+    {
+        "http.method",
+        "http.request.method",
+        "http.route",
+        "http.status_code",
+        "http.response.status_code",
+        "error.type",
+        "network.protocol.version",
+        "langfuse.observation.type",
+        "langfuse.observation.level",
+        "langfuse.observation.model.name",
+        "langfuse.observation.usage_details",
+        "langfuse.observation.cost_details",
+        "langfuse.internal.as_root",
+        "langfuse.internal.is_app_root",
+    }
+)
+_OPERATION_NAMES = frozenset(
+    {
+        "catalog.search",
+        "catalog.get",
+        "retrieval.embeddings",
+        "model.structured",
+        "model.usage",
+        "discovery.run",
+        "discovery.image",
+    }
+)
+
+
+def metric_views():
+    from opentelemetry.sdk.metrics.view import View
+
+    # ASGI metrics include the client-controlled Host by default. Keep bounded
+    # operational dimensions and exclude hosts, URLs, headers and private IDs.
+    return [
+        View(
+            instrument_name="*",
+            attribute_keys={
+                "http.method",
+                "http.request.method",
+                "http.route",
+                "http.status_code",
+                "http.response.status_code",
+                "operation",
+                "success",
+                "direction",
+            },
+        )
+    ]
+
+
+def telemetry_meter_provider(*, resource, metric_readers):
+    from opentelemetry.sdk.metrics import AlwaysOffExemplarFilter, MeterProvider
+
+    # Exemplars retain filtered attributes unless disabled, bypassing View's
+    # attribute allowlist when a sampled request records a measurement.
+    return MeterProvider(
+        resource=resource,
+        metric_readers=metric_readers,
+        views=metric_views(),
+        exemplar_filter=AlwaysOffExemplarFilter(),
+    )
+
 
 def sanitized_span(span: ReadableSpan) -> ReadableSpan:
     """Exporter boundary also covers exceptions recorded by third-party instrumentation."""
-    attrs = {
-        k: v
-        for k, v in (span.attributes or {}).items()
-        if not any(
-            term in k.lower()
-            for term in (
-                "exception.message",
-                "exception.stacktrace",
-                "status_message",
-                "prompt",
-                ".input",
-                ".output",
-                "authorization",
-                "cookie",
-            )
-        )
-    }
+    attrs = {k: v for k, v in (span.attributes or {}).items() if k in _SPAN_ATTRIBUTES}
     events = [
         Event(
             event.name,
@@ -63,19 +117,74 @@ def sanitized_span(span: ReadableSpan) -> ReadableSpan:
         for event in span.events
         if event.name == "exception"
     ]
+    method = attrs.get("http.request.method", attrs.get("http.method"))
+    if method and method not in {
+        "GET",
+        "HEAD",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS",
+        "CONNECT",
+        "TRACE",
+    }:
+        method = "HTTP"
+        for key in ("http.request.method", "http.method"):
+            if key in attrs:
+                attrs[key] = method
+    # Instrumentation may use the raw request path as the span name for a 404.
+    # Only a matched framework route or a fixed application name is exported.
+    name = span.name if span.name in _OPERATION_NAMES else "operation"
+    if method:
+        name = f"{method} {attrs.get('http.route', 'HTTP request')}"
+    resource = Resource(
+        {
+            k: v
+            for k, v in span.resource.attributes.items()
+            if k
+            in {
+                "service.name",
+                "service.version",
+                "telemetry.sdk.name",
+                "telemetry.sdk.version",
+                "telemetry.sdk.language",
+            }
+        }
+    )
+
+    def clean_context(context):
+        # W3C tracestate is propagated from callers and can contain private vendor
+        # data. Correlation needs IDs and flags, not these untrusted values.
+        if context is None:
+            return None
+        return SpanContext(
+            context.trace_id,
+            context.span_id,
+            context.is_remote,
+            context.trace_flags,
+            TraceState(),
+        )
+
     return ReadableSpan(
-        name=span.name,
-        context=span.context,
-        parent=span.parent,
-        resource=span.resource,
+        name=name,
+        context=clean_context(span.context),
+        parent=clean_context(span.parent),
+        resource=resource,
         attributes=attrs,
         events=events,
-        links=span.links,
+        links=[Link(clean_context(link.context)) for link in span.links],
         kind=span.kind,
         status=Status(span.status.status_code),
         start_time=span.start_time,
         end_time=span.end_time,
-        instrumentation_scope=span.instrumentation_scope,
+        instrumentation_scope=(
+            InstrumentationScope(
+                span.instrumentation_scope.name, span.instrumentation_scope.version
+            )
+            if span.instrumentation_scope
+            else None
+        ),
     )
 
 
@@ -136,20 +245,19 @@ def configure_observability(service_name: str = "obsessia-api") -> None:
     if os.getenv("OTEL_ENABLED", "false").lower() == "true":
         from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
         from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-        from opentelemetry.sdk.metrics import MeterProvider
         from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
         from opentelemetry.sdk.resources import Resource
         from opentelemetry.sdk.trace import TracerProvider
         from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
-        resource = Resource.create({"service.name": service_name})
+        resource = Resource({"service.name": service_name})
         provider = TracerProvider(resource=resource)
         provider.add_span_processor(
             BatchSpanProcessor(SanitizingExporter(OTLPSpanExporter(timeout=5)))
         )
         trace.set_tracer_provider(provider)
         metrics.set_meter_provider(
-            MeterProvider(
+            telemetry_meter_provider(
                 resource=resource,
                 metric_readers=[
                     PeriodicExportingMetricReader(
@@ -265,10 +373,11 @@ def record_model_usage(model: str, input_tokens: int, output_tokens: int) -> flo
     cost = None
     if input_rate and output_rate:
         try:
-            cost = (
-                input_tokens * max(0, float(input_rate))
-                + output_tokens * max(0, float(output_rate))
-            ) / 1_000_000
+            rates = (float(input_rate), float(output_rate))
+            if all(math.isfinite(rate) and rate >= 0 for rate in rates):
+                computed = (input_tokens * rates[0] + output_tokens * rates[1]) / 1_000_000
+                if math.isfinite(computed):
+                    cost = computed
         except ValueError:
             pass
     with _lock:

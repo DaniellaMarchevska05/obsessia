@@ -10,6 +10,30 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.7'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Audit exact locked dependencies
+        run: |
+          mkdir -p .runtime
+          uv export --frozen --all-groups --no-hashes --no-emit-project -o .runtime/audit-requirements.txt > /dev/null
+          status=0
+          uv tool run --python 3.12 --from pip-audit==2.10.1 pip-audit -r .runtime/audit-requirements.txt --no-deps --disable-pip --format json --output .runtime/dependency-audit.json || status=$?
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+          python scripts/check_dependency_audit.py .runtime/dependency-audit.json
+          npm --prefix frontend audit --audit-level=low
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-audit
+          path: .runtime/dependency-audit.json
   backend:
     runs-on: ubuntu-latest
     services:

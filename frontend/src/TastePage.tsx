@@ -1,6 +1,6 @@
 import { Alert } from "./Alert";
 import { useRequests, useOperation } from "./requests";
-import type { Dispatch, SetStateAction } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { type Taste } from "./api";
 export function TastePage({
   taste,
@@ -13,6 +13,8 @@ export function TastePage({
   setNotice: Dispatch<SetStateAction<string>>;
   loading: boolean;
 }) {
+  // Keep unsaved edits separate from the effective content choices used elsewhere.
+  const [draft, setDraft] = useState(taste);
   const request = useRequests();
   const { run, error, busy, retry, clearError, canRetry } = useOperation();
   return (
@@ -22,7 +24,7 @@ export function TastePage({
       onSubmit={(e) => {
         e.preventDefault();
         run(async () => {
-          const cleaned = { ...taste };
+          const cleaned = { ...draft };
           for (const key of [
             "preferred_genres",
             "preferred_tropes",
@@ -32,11 +34,12 @@ export function TastePage({
             "dealbreakers",
           ] as const) {
             cleaned[key] = [
-              ...new Set(taste[key].map((term) => term.trim()).filter(Boolean)),
+              ...new Set(draft[key].map((term) => term.trim()).filter(Boolean)),
             ];
           }
           await request("/taste", "PUT", cleaned);
           setTaste(cleaned);
+          setDraft((current) => (current === draft ? cleaned : current));
           setNotice("Your preferences are saved.");
         });
       }}
@@ -52,21 +55,24 @@ export function TastePage({
         ] as const
       ).map((k) => (
         <label key={k}>
-          {
+          <span id={`label-${k}`}>
             {
-              preferred_genres: "Preferred genres",
-              preferred_tropes: "Preferred tropes",
-              disliked_tropes: "Disliked tropes",
-              preferred_settings: "Preferred settings",
-              preferred_archetypes: "Preferred character types",
-              dealbreakers: "Dealbreakers",
-            }[k]
-          }
+              {
+                preferred_genres: "Preferred genres",
+                preferred_tropes: "Preferred tropes",
+                disliked_tropes: "Disliked tropes",
+                preferred_settings: "Preferred settings",
+                preferred_archetypes: "Preferred character types",
+                dealbreakers: "Dealbreakers",
+              }[k]
+            }
+          </span>
           <input
+            aria-labelledby={`label-${k}`}
             aria-describedby={`hint-${k}`}
-            value={taste[k].join(",")}
+            value={draft[k].join(",")}
             onChange={(e) =>
-              setTaste({ ...taste, [k]: e.target.value.split(",") })
+              setDraft({ ...draft, [k]: e.target.value.split(",") })
             }
           />
           <small id={`hint-${k}`}>Separate choices with commas.</small>
@@ -79,8 +85,8 @@ export function TastePage({
             <label key={k}>
               <input
                 type="checkbox"
-                checked={taste[k]}
-                onChange={(e) => setTaste({ ...taste, [k]: e.target.checked })}
+                checked={draft[k]}
+                onChange={(e) => setDraft({ ...draft, [k]: e.target.checked })}
               />
               {
                 {
@@ -99,10 +105,10 @@ export function TastePage({
             min="0"
             max="1"
             step="0.05"
-            value={taste.novelty_weight}
+            value={draft.novelty_weight}
             onChange={(e) =>
-              setTaste({
-                ...taste,
+              setDraft({
+                ...draft,
                 novelty_weight: Number(e.target.value),
               })
             }

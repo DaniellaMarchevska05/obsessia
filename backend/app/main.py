@@ -6,7 +6,7 @@ import secrets
 import time
 import uuid
 from collections import Counter, defaultdict, deque
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Annotated, Literal
 
 from app.domain import TasteProfile, Title
@@ -23,6 +23,7 @@ from app.storage import (
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from PIL import Image, UnidentifiedImageError
@@ -144,31 +145,57 @@ def create_app(database_url=None, catalog=None, discovery=None):
         if s.strip()
     ]
     secure = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+    from app.security import SECURITY_HEADERS, PasswordWork
+
+    password_work = PasswordWork()
 
     @asynccontextmanager
     async def lifespan(app):
-        await initialize_database(engine)
-        if catalog is None:
-            from app.catalog.service import CatalogService
+        async with AsyncExitStack() as cleanup:
+            cleanup.push_async_callback(engine.dispose)
+            await initialize_database(engine)
+            if catalog is None:
+                from app.catalog.service import CatalogService
 
-            app.state.catalog = CatalogService()
-        else:
-            app.state.catalog = catalog
-        if discovery is None:
-            from app.ai.workflow import DiscoveryEngine
+                app.state.catalog = CatalogService()
+            else:
+                app.state.catalog = catalog
+            cleanup.push_async_callback(app.state.catalog.close)
+            if discovery is None:
+                from app.ai.workflow import DiscoveryEngine
 
-            app.state.discovery = DiscoveryEngine(app.state.catalog)
-        else:
-            app.state.discovery = discovery
-        try:
-            yield
-        finally:
+                app.state.discovery = DiscoveryEngine(app.state.catalog)
+            else:
+                app.state.discovery = discovery
             if hasattr(app.state.discovery, "close"):
-                await app.state.discovery.close()
-            await app.state.catalog.close()
-            await engine.dispose()
+                cleanup.push_async_callback(app.state.discovery.close)
+            cleanup.push_async_callback(password_work.close)
+            yield
 
     app = FastAPI(lifespan=lifespan)
+
+    @app.exception_handler(Exception)
+    async def unexpected_failure(request, exc):
+        # Starlette's outer error middleware bypasses application middleware.
+        # Apply the same policy here without reflecting exception diagnostics.
+        return JSONResponse(
+            {"detail": "Internal server error"}, status_code=500, headers=SECURITY_HEADERS
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request, exc):
+        # FastAPI's default includes rejected input (including passwords) and
+        # validator context. Keep field locations and error types without values.
+        errors = [
+            {
+                "type": error["type"],
+                "loc": error["loc"],
+                "msg": "Invalid request value",
+            }
+            for error in exc.errors()
+        ]
+        return JSONResponse({"detail": errors}, status_code=422)
+
     app.state.sessions = sessions
     # Fixed stripes bound memory while serializing updates to a conversation.
     thread_locks = [asyncio.Lock() for _ in range(128)]
@@ -212,12 +239,7 @@ def create_app(database_url=None, catalog=None, discovery=None):
                 {"detail": "Rate limit exceeded"}, status_code=429, headers={"Retry-After": "60"}
             )
         q.append(now)
-        response = await call_next(request)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Cache-Control"] = "no-store"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
-        return response
+        return await call_next(request)
 
     async def user(request, required=True):
         token = request.cookies.get("obsessia_session", "")
@@ -385,7 +407,7 @@ def create_app(database_url=None, catalog=None, discovery=None):
                 account = Account(
                     id=str(uuid.uuid4()),
                     email=body.email,
-                    password=await asyncio.to_thread(hasher.hash, body.password),
+                    password=await password_work.run(hasher.hash, body.password),
                     display_name=name,
                 )
                 db.add(account)
@@ -402,7 +424,7 @@ def create_app(database_url=None, catalog=None, discovery=None):
                     raise
             else:
                 try:
-                    await asyncio.to_thread(
+                    await password_work.run(
                         hasher.verify, account.password if account else DUMMY_HASH, body.password
                     )
                 except VerificationError:
@@ -828,9 +850,10 @@ def create_app(database_url=None, catalog=None, discovery=None):
         return result
 
     app.router.routes.sort(key=lambda r: "{action}" in getattr(r, "path", ""))
-    from app.security import RequestDeadlineMiddleware
+    from app.security import RequestDeadlineMiddleware, SecurityHeadersMiddleware
 
     app.add_middleware(RequestDeadlineMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
     from app.observability import configure_observability, instrument_app
 
     configure_observability(service_name="obsessia-api")

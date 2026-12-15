@@ -1,6 +1,6 @@
 """Provider-independent data contracts. Catalog facts always retain their sources."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -29,13 +29,16 @@ class Title(BaseModel):
     sources: list[Source] = Field(default_factory=list)
 
 
+PreferenceTerm = Annotated[str, Field(max_length=200)]
+
+
 class TasteProfile(BaseModel):
-    preferred_genres: list[str] = Field(default_factory=list, max_length=50)
-    preferred_tropes: list[str] = Field(default_factory=list, max_length=50)
-    disliked_tropes: list[str] = Field(default_factory=list, max_length=50)
-    preferred_settings: list[str] = Field(default_factory=list, max_length=50)
-    preferred_archetypes: list[str] = Field(default_factory=list, max_length=50)
-    dealbreakers: list[str] = Field(default_factory=list, max_length=50)
+    preferred_genres: list[PreferenceTerm] = Field(default_factory=list, max_length=50)
+    preferred_tropes: list[PreferenceTerm] = Field(default_factory=list, max_length=50)
+    disliked_tropes: list[PreferenceTerm] = Field(default_factory=list, max_length=50)
+    preferred_settings: list[PreferenceTerm] = Field(default_factory=list, max_length=50)
+    preferred_archetypes: list[PreferenceTerm] = Field(default_factory=list, max_length=50)
+    dealbreakers: list[PreferenceTerm] = Field(default_factory=list, max_length=50)
     allow_adult: bool = False
     allow_unknown: bool = False
     spoiler_safe: bool = True

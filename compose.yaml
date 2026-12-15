@@ -31,6 +31,7 @@ services:
       POSTGRES_DB: obsessia
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
       MU_MCP_URL: http://mangaupdates:8000/mcp
       MU_MCP_HOST_HEADER: localhost:8000
     depends_on:
