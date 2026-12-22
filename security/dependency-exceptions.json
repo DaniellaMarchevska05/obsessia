@@ -5,5 +5,12 @@
     "ids": ["PYSEC-2026-4403", "PYSEC-2026-4404", "PYSEC-2026-4405", "PYSEC-2026-4406"],
     "expires": "2027-01-14",
     "reason": "Transitive LangGraph SDK/LangSmith dependency with no published fixed version as of 2026-12-14. Obsessia does not use the remote LangGraph SDK; LangSmith tracing must remain disabled. See docs/security-review.md. This exception is not a claim that the package is safe."
+  },
+  {
+    "package": "pillow",
+    "version": "13.0.0",
+    "ids": ["CVE-2026-137940"],
+    "expires": "2027-01-21",
+    "reason": "No fixed PyPI release was available as of 2026-12-22. The advisory requires ImageMath integer divide/modulo operations on a crafted integer TIFF; Obsessia opens uploaded images but does not call ImageMath. Recheck and upgrade as soon as Pillow 13.1.0 or a patched release is published. This exception is not a claim that the package is safe."
   }
 ]

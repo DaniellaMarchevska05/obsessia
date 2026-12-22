@@ -27,6 +27,8 @@ A synthetic tracing-enabled graph run reproduced calls to `orjson.dumps` and raw
 
 `security/dependency-exceptions.json` records these four exact-version exceptions until 2027-01-14. CI emits warnings and retains the complete scan artifact. New vulnerabilities, changed package versions, published fixes and expired exceptions fail the dependency gate. The release workflow requires that gate. Update the dependency and remove the exceptions when upstream patches become available; do not extend the exception without re-reviewing exposure.
 
+On 2026-12-22, the Python audit also reported [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) against Pillow 13.0.0. The advisory describes a crash in ImageMath integer division/modulo for a crafted integer TIFF. Obsessia opens uploaded images with Pillow but does not call ImageMath. PyPI still listed 13.0.0 as its latest release, so no patched version could be locked. CI records this separate exact-version exception through 2027-01-21 and will fail automatically when a fix is published. Upgrade promptly when Pillow 13.1.0 or another fixed release becomes available.
+
 ## Verification and limits
 
 Regression coverage includes credential redaction, cancellation/resource cleanup, private-view invalidation, delayed preference saves, malformed responses, tracing privacy, OCR environment isolation, upstream byte limits, numerical ranking and the production CSP. Independent reviews covered API, AI/catalog, telemetry/infrastructure and frontend changes; browser replays confirmed pending/failed preference-save recovery. Full test results are recorded in the accompanying PR.
