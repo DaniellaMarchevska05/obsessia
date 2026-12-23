@@ -52,6 +52,8 @@ Use HTTPS, `COOKIE_SECURE=true`, and exact `ALLOWED_ORIGINS` when deploying beyo
 
 ## Validation
 
+Run the complete local validation sequence, including Python checks, evaluation gates, the frontend build and browser flows, with `./scripts/check.sh` from the repository root. For a faster targeted run, use the individual commands below.
+
 ```sh
 uv sync --frozen --group evaluation
 uv run --group evaluation pytest -q
