@@ -15,6 +15,10 @@ trap 'kill "$api_pid" 2>/dev/null || true' EXIT
 api_ready=0
 for attempt in $(seq 1 30); do
   echo "API readiness attempt ${attempt}"
+  if ! kill -0 "$api_pid" 2>/dev/null; then
+    echo "Fixture API exited before becoming ready; see .runtime/e2e.log" >&2
+    exit 1
+  fi
   if curl -fsS http://127.0.0.1:8001/api/health > /dev/null; then
     api_ready=1
     break
