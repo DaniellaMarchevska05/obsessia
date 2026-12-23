@@ -2,6 +2,8 @@
 
 Run commands from the repository root unless noted. Install the locked evaluation dependencies first:
 
+For the full local validation sequence, including the browser suite against the deterministic fixture API, run `./scripts/check.sh`. The individual commands below are useful when iterating on one evaluation stage.
+
 ```sh
 uv sync --frozen --group evaluation --python 3.12
 uv run --group evaluation pytest --cov=app --cov-report=term-missing --cov-report=xml -q
