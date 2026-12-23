@@ -55,7 +55,7 @@ Use HTTPS, `COOKIE_SECURE=true`, and exact `ALLOWED_ORIGINS` when deploying beyo
 ```sh
 uv sync --frozen --group evaluation
 uv run --group evaluation pytest -q
-uv run --group evaluation ruff check backend evaluation
+uv run --group evaluation ruff check backend evaluation scripts
 uv run python -m evaluation.run --gate
 DEEPEVAL_TELEMETRY_OPT_OUT=YES uv run --group evaluation python -m evaluation.deepeval_gate
 npm --prefix frontend ci
