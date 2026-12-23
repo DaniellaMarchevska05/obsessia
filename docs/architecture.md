@@ -40,4 +40,6 @@ The database stores user-scoped conversation windows and passes them back to the
 
 One API worker and one persistent connection per provider avoid multiplying upstream rate limits. The independent MangaUpdates MCP supplies its existing retries, spacing and cache. Obsessia caps graph fanout, query count, image sizes, HTTP duration and retained context. Failures produce partial-result warnings or explicit unavailable states.
 
+Application startup registers database, catalog, discovery and password-work resources with a cleanup stack, so later startup failures still close resources already opened. Argon2 calls run in a bounded worker pool; cancelling an HTTP request does not free capacity while its native hash is still running. These bounds are per API process and do not replace deployment-wide request limits.
+
 OTLP and Langfuse are opt-in. Application telemetry emits fixed operation names, latency, success/error counts, token usage and configured cost estimates; it excludes prompts, images, passwords and reading-history payloads. Model prices are configuration: missing prices mean unknown cost, not zero. Zero-model deterministic evaluation runs legitimately report zero model tokens/cost.
