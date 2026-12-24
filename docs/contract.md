@@ -12,6 +12,8 @@ The URL is read before initial rendering. Invalid values fall back to defaults; 
 
 Cookie authentication (HttpOnly, SameSite=Lax), passwords hashed with scrypt or Argon2. Frontend fetch uses credentials include. Registration opens a real account without an email sender. CORS only configured origins, credentialed requests. JSON errors have `detail`.
 
+Credential bounds: email is at most 254 characters, password is 10–128 characters, and the registration username is at most 100 characters before normalization. The username choice endpoint requires 1–100 characters. Invalid-request responses do not echo submitted values.
+
 - `GET /health` health/readiness summary.
 - `POST /auth/register`: `{email,password,display_name}`; `display_name` is the backward-compatible field name for the required unique username (1–100 characters after normalization). `POST /auth/login` still accepts `{email,password}`. Both return `{user:{id,email,display_name,needs_username}}`; `POST /auth/logout`; `GET /auth/me` → same user shape.
 - Username uniqueness uses Unicode NFKC normalization, surrounding-whitespace trimming and case folding. Registration conflicts return 409 with `detail:{code,message}` (`username_taken` or `email_taken`); the frontend maps only recognized codes to authored text. Unknown errors must not be shown verbatim or assumed to mean a duplicate email.
