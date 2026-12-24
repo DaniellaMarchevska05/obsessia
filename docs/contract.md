@@ -23,7 +23,7 @@ Credential bounds: email is at most 254 characters, password is 10–128 charact
 - `GET /catalog/{id}` → Title. IDs opaque `mu:123`; URL encode IDs.
 - `GET /library` → `{items:[{title:Title,status,progress,rating,favorite,updated_at}]}`.
 - `PUT /library/{id}`: `{status:reading|completed|on_hold|dropped|wishlist,progress:0..1000000,rating:null|1..10,favorite:false}` → saved entry. Progress is a nonnegative integer capped at 1,000,000; rating is null or an integer from 1 to 10. `DELETE /library/{id}`.
-- `GET /collections` → `{items:[{id,name,description,color,title_ids:[],titles:Title[]}]}`; `POST /collections` accepts `{name,description?,color?}`; `PATCH /collections/{id}` same fields; `PUT /collections/{id}/titles/{title_id}`; DELETE same and collection.
+- `GET /collections` → `{items:[{id,name,description,color,title_ids:[],titles:Title[]}]}`; `POST /collections` accepts `{name,description?,color?}`; `PATCH /collections/{id}` same fields; `PUT /collections/{id}/titles/{title_id}`; DELETE same and collection. Names must contain 1–100 characters, descriptions at most 2,000 characters, and colors use six-digit `#RRGGBB` hex.
 - `GET /taste`, `PUT /taste` → TasteProfile (below). Save all fields.
 - `GET /recommendations?hidden_gems=false&category=all&limit=24` → `{items:Recommendation[],warnings:[],strategy:string}`. Public default taste; personalized when authenticated. Filter content/dislikes BEFORE ranking. Scores clearly labeled ranking signals, never percentages or calibrated enjoyment probabilities.
 - `POST /feedback`: `{title_id,signal:like|dislike|not_interested}` → `{ok:true}`.
