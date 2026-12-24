@@ -27,7 +27,7 @@ Credential bounds: email is at most 254 characters, password is 10–128 charact
 - `GET /taste`, `PUT /taste` → TasteProfile (below). Save all fields.
 - `GET /recommendations?hidden_gems=false&category=all&limit=24` → `{items:Recommendation[],warnings:[],strategy:string}`. Public default taste; personalized when authenticated. Filter content/dislikes BEFORE ranking. Scores clearly labeled ranking signals, never percentages or calibrated enjoyment probabilities.
 - `POST /feedback`: `{title_id,signal:like|dislike|not_interested}` → `{ok:true}`.
-- `POST /discover`: `{query:string,mode:conversation|title_finder,thread_id?:string}` → DiscoveryResult. Auth required; persist conversation transcript and bounded thread state in DB.
+- `POST /discover`: `{query:string,mode:conversation|title_finder,thread_id?:string}` → DiscoveryResult. Query is 1–4,000 characters and thread IDs are at most 100 characters. Feedback title IDs are 1–200 characters. Auth required; persist conversation transcript and bounded thread state in DB.
 - `POST /identify-image`: multipart `image` plus optional `query` → DiscoveryResult. Validate bytes/type/max 5MB. Real optional vision/OCR service; honest capability unavailable without credentials, never pretend identified. Auth required.
 - `GET /dna` → `{axes:[{name,value}],reading_count,top_genres:[],top_tropes:[],disliked_tropes:[],summary:string}` inferred from user history and explicit taste. Empty history must not invent personality.
 - `GET /capabilities` → `{catalog,vision,web_search,semantic_search,langfuse,...}` truthful configured status.
