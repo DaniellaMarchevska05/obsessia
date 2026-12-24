@@ -12,6 +12,8 @@ The URL is read before initial rendering. Invalid values fall back to defaults; 
 
 Cookie authentication (HttpOnly, SameSite=Lax), passwords hashed with scrypt or Argon2. Frontend fetch uses credentials include. Registration opens a real account without an email sender. CORS only configured origins, credentialed requests. JSON errors have `detail`.
 
+All request bodies are capped at 6 MiB. Process-local rate limits allow up to 20 authentication requests or 120 other requests per minute per client IP; rejected requests return 429 with `Retry-After: 60`. Behind the conservative Compose proxy, clients share the proxy's IP bucket, including signed-in users.
+
 Credential bounds: email is at most 254 characters, password is 10–128 characters, and the registration username is at most 100 characters before normalization. The username choice endpoint requires 1–100 characters. Invalid-request responses do not echo submitted values.
 
 - `GET /health` health/readiness summary.
