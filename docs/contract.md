@@ -10,7 +10,7 @@ The URL is read before initial rendering. Invalid values fall back to defaults; 
 
 ## HTTP API (prefix `/api`)
 
-Cookie authentication (HttpOnly, SameSite=Lax), passwords hashed with scrypt or Argon2. Frontend fetch uses credentials include. Registration opens a real account without an email sender. CORS only configured origins, credentialed requests. JSON errors have `detail`.
+Cookie authentication (HttpOnly, SameSite=Lax), passwords hashed with Argon2. Frontend fetch uses credentials include. Registration opens a real account without an email sender. CORS only configured origins, credentialed requests. JSON errors have `detail`.
 
 All request bodies are capped at 6 MiB. Process-local rate limits allow up to 20 authentication requests or 120 other requests per minute per client IP; rejected requests return 429 with `Retry-After: 60`. Behind the conservative Compose proxy, clients share the proxy's IP bucket, including signed-in users.
 
