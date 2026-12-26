@@ -14,7 +14,7 @@ Cookie authentication (HttpOnly, SameSite=Lax), passwords hashed with Argon2. Fr
 
 All request bodies are capped at 6 MiB. Process-local rate limits allow up to 20 authentication requests or 120 other requests per minute per client IP; rejected requests return 429 with `Retry-After: 60`. Behind the conservative Compose proxy, clients share the proxy's IP bucket, including signed-in users.
 
-Credential bounds: email is at most 254 characters, password is 10–128 characters, and the registration username is at most 100 characters before normalization. The username choice endpoint requires 1–100 characters. Invalid-request responses do not echo submitted values.
+Credential bounds: email is trimmed and lowercased before lookup, is at most 254 characters, password is 10–128 characters, and the registration username is at most 100 characters before normalization. The username choice endpoint requires 1–100 characters. Invalid-request responses do not echo submitted values.
 
 - `GET /health` health/readiness summary.
 - `POST /auth/register`: `{email,password,display_name}`; `display_name` is the backward-compatible field name for the required unique username (1–100 characters after normalization). `POST /auth/login` still accepts `{email,password}`. Both return `{user:{id,email,display_name,needs_username}}`; `POST /auth/logout`; `GET /auth/me` → same user shape.
