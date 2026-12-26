@@ -109,10 +109,22 @@ test("keyboard picker submits chosen bytes and clues while pending controls reje
   const state = await setup(page);
   const file = await panel(page, "a-very-long-image-name-".repeat(12) + ".png");
   const add = page.getByRole("button", { name: "Add an image", exact: true });
+  const input = page.locator("input[type=file]");
+  await input.evaluate((element) => {
+    element.addEventListener(
+      "click",
+      (event) => {
+        event.preventDefault();
+        element.setAttribute("data-picker-activated", "true");
+      },
+      { once: true },
+    );
+  });
   await add.focus();
-  const chooser = page.waitForEvent("filechooser");
+  await expect(add).toBeFocused();
   await page.keyboard.press("Enter");
-  await (await chooser).setFiles(file);
+  await expect(input).toHaveAttribute("data-picker-activated", "true");
+  await input.setInputFiles(file);
   await expect(
     page.getByRole("img", { name: "Selected image preview" }),
   ).toBeVisible();
