@@ -31,6 +31,7 @@ For optional free screenshot text recognition, install Tesseract (`brew install 
 - Set preferred/disliked tropes, genres, settings, character archetypes and dealbreakers independently of content permissions.
 - Get personalized ranked candidates with grounded explanations. The ranker combines weighted metadata, reading history, feedback and novelty; scores are **ranking signals, not match probabilities**.
 - Use conversational discovery and a forgotten-title finder with a bounded LangGraph workflow, parallel retrieval, verification and fallbacks. User-scoped conversation history persists in the database.
+- Search from a screenshot with optional OCR or configured vision, plus any story clues you remember. Image and text evidence guide candidate retrieval; uncertain artwork can return no match rather than a claimed identification.
 - View Reading DNA calculated from actual reading history. Empty histories stay empty.
 - Keep synopses hidden until opened and generate default explanations from requested metadata rather than plot text.
 
