@@ -61,6 +61,25 @@ async function capture(page: import("@playwright/test").Page, name: string) {
     [390, 844],
   ]) {
     await page.setViewportSize({ width, height });
+    if (name === "alternate-title-expanded") {
+      const list = page.locator(".other-titles ul");
+      const columns = await list
+        .locator("li")
+        .evaluateAll(
+          (items) =>
+            new Set(
+              items.map((item) =>
+                Math.round(item.getBoundingClientRect().left),
+              ),
+            ).size,
+        );
+      expect(columns).toBe(width >= 640 ? 2 : 1);
+      expect(
+        await list.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth,
+        ),
+      ).toBe(true);
+    }
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
