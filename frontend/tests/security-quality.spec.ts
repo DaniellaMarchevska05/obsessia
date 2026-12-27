@@ -220,6 +220,7 @@ test("malformed preference responses fail closed and can be retried", async ({
   page,
 }) => {
   await setup(page);
+  await expect(page.locator(".shelf-empty")).toHaveCount(5);
   let reads = 0;
   let catalogReads = 0;
   await page.route("**/api/taste", (route) => {
