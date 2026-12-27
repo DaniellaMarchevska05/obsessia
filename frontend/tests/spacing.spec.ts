@@ -216,7 +216,7 @@ test("ordinary reading states keep a coherent rhythm across responsive sizes", a
     await capture("library");
     await page.getByRole("button", { name: "Update reading" }).first().click();
     await expect(
-      page.getByLabel("Reading status", { exact: true }),
+      page.locator("dialog select[name=status]"),
     ).toBeVisible();
     await capture("title-editor");
     await page
