@@ -104,7 +104,7 @@ export function LibraryPage({
           <div>
             <h2>{e.title.title}</h2>
             <p>
-              {e.status.replace("_", " ")} · Chapter {e.progress} ·{" "}
+              {e.status.replace("_", " ")} · {e.progress} chapters read ·{" "}
               {e.rating ? `${e.rating}/10` : "Unrated"}{" "}
               {e.favorite ? "· Favorite" : ""}
             </p>

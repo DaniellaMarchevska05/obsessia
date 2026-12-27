@@ -179,7 +179,7 @@ test("shared feedback separates recovery actions across pages and dialogs", asyn
     await page.keyboard.press("Escape");
     state.fail = "";
     await page.getByRole("button", { name: "Update reading" }).click();
-    await expect(page.getByLabel("Chapter", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Chapters read", { exact: true })).toBeVisible();
     state.fail = "PUT /api/library/feedback-story";
     await page.getByRole("button", { name: "Save reading" }).click();
     await feedbackCapture(page, `${width}-reading-error`);
@@ -229,20 +229,20 @@ test("editing failed taste collection or reading forms discards retries and resu
   state.fail = "";
   await nav(page, "My library");
   await page.getByRole("button", { name: "Update reading" }).click();
-  await expect(page.getByLabel("Chapter", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Chapters read", { exact: true })).toBeVisible();
   state.fail = "PUT /api/library/feedback-story";
   await page.getByRole("button", { name: "Save reading" }).click();
   await expect(
     page.getByRole("button", { name: "Try again", exact: true }),
   ).toBeVisible();
-  await page.getByLabel("Chapter", { exact: true }).fill("-1");
+  await page.getByLabel("Chapters read", { exact: true }).fill("-1");
   await expect(
     page.getByRole("button", { name: "Try again", exact: true }),
   ).toHaveCount(0);
   const before = state.writes.length;
   await page.getByRole("button", { name: "Save reading" }).click();
   expect(state.writes).toHaveLength(before);
-  await page.getByLabel("Chapter", { exact: true }).fill("12");
+  await page.getByLabel("Chapters read", { exact: true }).fill("12");
   await page.getByRole("button", { name: "Save reading" }).click();
   await expect(page.getByRole("alert")).toBeVisible();
   expect(state.writes.at(-1)?.data.progress).toBe(12);
