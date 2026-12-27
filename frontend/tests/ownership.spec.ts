@@ -236,11 +236,11 @@ test("detail verifies ID and waits for saved state before allowing edits", async
     0,
   );
   delayed.release();
-  await expect(page.getByLabel("Chapter", { exact: true })).toHaveValue("20");
-  await page.getByLabel("Chapter", { exact: true }).fill("7");
+  await expect(page.getByLabel("Chapters read", { exact: true })).toHaveValue("20");
+  await page.getByLabel("Chapters read", { exact: true }).fill("7");
   await page.locator("summary").filter({ hasText: "Synopsis" }).click();
   await expect(page.getByText("Fresh synopsis")).toBeVisible();
-  await expect(page.getByLabel("Chapter", { exact: true })).toHaveValue("7");
+  await expect(page.getByLabel("Chapters read", { exact: true })).toHaveValue("7");
   await page.keyboard.press("Escape");
   await page.route("**/api/catalog/Browse%20fixture?**", (r) =>
     r.fulfill({ json: title("wrong ID") }),
@@ -294,7 +294,7 @@ test("native modal blocks background pointers, contains keyboard focus and resto
   const trigger = page.locator(".titlecard").first();
   await trigger.click();
   await expect(page.locator("dialog:modal")).toHaveCount(1);
-  await expect(page.getByLabel("Chapter", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Chapters read", { exact: true })).toBeVisible();
   const point = await page
     .locator(".topbar")
     .getByRole("button", { name: "Sign out" })
@@ -395,7 +395,7 @@ test("failed reading mutation retries its original payload inside the active mod
       : r.fulfill({ json: payloads[1] });
   });
   await page.locator(".titlecard").first().click();
-  await page.getByLabel("Chapter", { exact: true }).fill("7");
+  await page.getByLabel("Chapters read", { exact: true }).fill("7");
   await page.getByRole("button", { name: "Save reading" }).click();
   await page
     .getByRole("dialog")

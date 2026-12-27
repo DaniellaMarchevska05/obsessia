@@ -182,8 +182,10 @@ function TitleEditor({
               </select>
             </label>
             <label>
-              Chapter
+              <span id="reading-progress-label">Chapters read</span>
               <input
+                aria-labelledby="reading-progress-label"
+                aria-describedby="reading-progress-hint"
                 name="progress"
                 type="number"
                 min="0"
@@ -191,6 +193,9 @@ function TitleEditor({
                   entries.find((e) => e.title.id === selected.id)?.progress || 0
                 }
               />
+              <small id="reading-progress-hint">
+                Your personal progress. Obsessia does not host chapters.
+              </small>
             </label>
             <label>
               Rating / 10

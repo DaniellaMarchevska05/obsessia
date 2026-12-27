@@ -53,13 +53,13 @@ test("real account, preferences, collection and reading lifecycle", async ({
   await expect(page.locator(".titlecard").first()).toBeVisible();
   await page.locator(".titlecard").first().click();
   await page.getByLabel("Reading status").selectOption("reading");
-  await page.getByLabel("Chapter", { exact: true }).fill("4");
+  await page.getByLabel("Chapters read", { exact: true }).fill("4");
   await page.getByLabel("Rating / 10").fill("8");
   await page.getByLabel("Favorite", { exact: true }).check();
   await page.getByRole("button", { name: "Save reading" }).click();
   await page.getByRole("button", { name: "My library", exact: false }).click();
   await expect(
-    page.getByText("reading · Chapter 4 · 8/10 · Favorite"),
+    page.getByText("reading · 4 chapters read · 8/10 · Favorite"),
   ).toBeVisible();
   await page.getByRole("button", { name: "Update reading" }).click();
   await page
