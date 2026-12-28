@@ -277,3 +277,63 @@ test("search trims whitespace and clearing a shelf search restores browse withou
   expect(queries.at(-1)!.searchParams.get("category")).toBe("manga");
   expect(queries.at(-1)!.searchParams.get("query")).toBe("");
 });
+
+test("mounted shelves reload for content flags but not unrelated taste changes", async ({
+  page,
+}) => {
+  const queries: URL[] = [];
+  await page.route("**/api/**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/auth/me")
+      return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === "/api/catalog") queries.push(url);
+    return route.fulfill({ json: { items: [], warnings: [] } });
+  });
+  await page.goto("/missing-page");
+  await page.evaluate(async () => {
+    const { CatalogShelves } = await import("/src/CatalogShelves.tsx");
+    const { default: React } =
+      await import("/node_modules/.vite/deps/react.js");
+    const { default: ReactDOM } =
+      await import("/node_modules/.vite/deps/react-dom_client.js");
+    const host = document.createElement("section");
+    host.id = "shelf-regression";
+    document.body.prepend(host);
+    const root = ReactDOM.createRoot(host);
+    (window as any).renderShelves = (
+      allow_unknown: boolean,
+      allow_adult: boolean,
+      spoiler_safe = true,
+    ) =>
+      root.render(
+        React.createElement(CatalogShelves, {
+          taste: { allow_unknown, allow_adult, spoiler_safe },
+          onSelect: () => {},
+          onView: () => {},
+          onControls: () => {},
+        }),
+      );
+    (window as any).renderShelves(true, false);
+  });
+  const empty = page.locator("#shelf-regression .shelf-empty");
+  await expect(empty).toHaveCount(5);
+  expect(queries).toHaveLength(5);
+  for (const [unknown, adult] of [[false, false], [false, true], [true, true]]) {
+    const previous = queries.length;
+    await page.evaluate(
+      ([unknown, adult]) => (window as any).renderShelves(unknown, adult),
+      [unknown, adult],
+    );
+    await expect.poll(() => queries.length).toBe(previous + 5);
+    await expect(empty).toHaveCount(5);
+    for (const query of queries.slice(previous)) {
+      expect(query.searchParams.get("allow_unknown")).toBe(String(unknown));
+      expect(query.searchParams.get("allow_adult")).toBe(String(adult));
+    }
+  }
+  await page.evaluate(() => (window as any).renderShelves(true, true, false));
+  // Allow the prop update and its effects to commit without a timing sleep.
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  expect(queries).toHaveLength(20);
+});

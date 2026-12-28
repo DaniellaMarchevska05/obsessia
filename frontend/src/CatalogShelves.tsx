@@ -54,7 +54,7 @@ function Shelf({
     return () => {
       active = false;
     };
-  }, [reload]);
+  }, [reload, shelf, props.taste.allow_unknown, props.taste.allow_adult]);
   useEffect(() => {
     const element = track.current;
     if (!element) return;
