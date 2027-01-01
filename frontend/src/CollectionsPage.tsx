@@ -145,29 +145,35 @@ export function CollectionsPage({
               </button>
             </div>
           </form>
-          <div className="grid">
-            {(c.titles || []).map((t) => (
-              <div className="collection-item" key={t.id}>
-                {cards([t])}
-                <button
-                  className="remove-title"
-                  aria-label={`Remove from shelf: ${t.title}`}
-                  key={t.id}
-                  onClick={() =>
-                    run(async () => {
-                      await request(
-                        `/collections/${c.id}/titles/${encodeURIComponent(t.id)}`,
-                        "DELETE",
-                      );
-                      setReload((x) => x + 1);
-                    })
-                  }
-                >
-                  Remove from shelf
-                </button>
-              </div>
-            ))}
-          </div>
+          {!c.titles?.length ? (
+            <p>
+              Open a title and add it to this collection to start your shelf.
+            </p>
+          ) : (
+            <div className="grid">
+              {(c.titles || []).map((t) => (
+                <div className="collection-item" key={t.id}>
+                  {cards([t])}
+                  <button
+                    className="remove-title"
+                    aria-label={`Remove from shelf: ${t.title}`}
+                    key={t.id}
+                    onClick={() =>
+                      run(async () => {
+                        await request(
+                          `/collections/${c.id}/titles/${encodeURIComponent(t.id)}`,
+                          "DELETE",
+                        );
+                        setReload((x) => x + 1);
+                      })
+                    }
+                  >
+                    Remove from shelf
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       ))}
     </>
