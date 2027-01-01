@@ -44,6 +44,12 @@ test("real account, preferences, collection and reading lifecycle", async ({
   await expect(page.getByLabel("Rename collection")).toHaveValue(
     "Quiet evenings",
   );
+  await expect(
+    page.locator(".collection").getByText(
+      "Open a title and add it to this collection to start your shelf.",
+      { exact: true },
+    ),
+  ).toBeVisible();
   await page.getByLabel("Rename collection").fill("Long evenings");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByLabel("Rename collection")).toHaveValue(
@@ -68,6 +74,11 @@ test("real account, preferences, collection and reading lifecycle", async ({
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Collections", exact: false }).click();
   await expect(page.locator(".titlecard")).toHaveCount(1);
+  await expect(
+    page.getByText(
+      "Open a title and add it to this collection to start your shelf.",
+    ),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "Delete shelf" }).click();
   await expect(page.getByText("A shelf for every feeling.")).toBeVisible();
   await page.getByRole("button", { name: "Reading DNA", exact: false }).click();
